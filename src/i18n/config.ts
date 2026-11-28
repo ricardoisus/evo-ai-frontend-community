@@ -1,4 +1,5 @@
 import leadAutomations from './locales/pt-BR/leadAutomations.json';
+import whatsappTracking from './locales/pt-BR/whatsappTracking.json';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
@@ -389,6 +390,7 @@ const detectLanguage = (): Locale => {
 const resources = {
   'pt-BR': {
     leadAutomations,
+    whatsappTracking,
     auth: ptBRAuth,
     changePassword: ptBRChangePassword,
     mcpServers: ptBRMcpServers,
@@ -450,6 +452,7 @@ const resources = {
   },
   pt: {
     leadAutomations,
+    whatsappTracking,
     auth: ptAuth,
     changePassword: ptChangePassword,
     mcpServers: ptMcpServers,
@@ -511,6 +514,7 @@ const resources = {
   },
   en: {
     leadAutomations,
+    whatsappTracking,
     auth: enAuth,
     changePassword: enChangePassword,
     mcpServers: enMcpServers,
@@ -572,6 +576,7 @@ const resources = {
   },
   es: {
     leadAutomations,
+    whatsappTracking,
     auth: esAuth,
     changePassword: esChangePassword,
     mcpServers: esMcpServers,
@@ -633,6 +638,7 @@ const resources = {
   },
   fr: {
     leadAutomations,
+    whatsappTracking,
     auth: frAuth,
     changePassword: frChangePassword,
     mcpServers: frMcpServers,
@@ -694,6 +700,7 @@ const resources = {
   },
   it: {
     leadAutomations,
+    whatsappTracking,
     auth: itAuth,
     changePassword: itChangePassword,
     mcpServers: itMcpServers,
