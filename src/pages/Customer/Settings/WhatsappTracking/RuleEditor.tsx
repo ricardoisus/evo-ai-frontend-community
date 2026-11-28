@@ -11,10 +11,11 @@ import { hasUnpublishedChanges } from './ruleState';
 
 type Option = { id: string; name: string };
 
-export function RuleEditor({ inbox, rule, destinations, runtime, permissions, onClose, onSave, onReload, onCreateDestination }: {
+export function RuleEditor({ inbox, rule, destinations, runtime, permissions, onClose, onSave, onReload, onCreateDestination, onDirtyChange }: {
   inbox: string; rule?: Rule; destinations: Destination[]; runtime: RuntimeMode;
   permissions: { create: boolean; update: boolean };
   onClose: () => void; onSave: (rule: Rule) => void; onReload: () => void; onCreateDestination: () => void;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const { t } = useTranslation('whatsappTracking');
   const [name, setName] = useState(rule?.name || '');
@@ -28,6 +29,7 @@ export function RuleEditor({ inbox, rule, destinations, runtime, permissions, on
   const pipelineId = draft.filters?.pipeline_id;
   const stageTrigger = draft.trigger === 'stage_entered';
 
+  useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
   useEffect(() => {
     if (!stageTrigger) return;
     let live = true;
@@ -63,8 +65,10 @@ export function RuleEditor({ inbox, rule, destinations, runtime, permissions, on
     setBusy(true);
     setFailure(undefined);
     try {
-      onSave(await action());
+      const saved = await action();
+      onDirtyChange(false);
       setDirty(false);
+      onSave(saved);
       toast.success(done);
     } catch (error) { setFailure(toFailure(error)); }
     finally { setBusy(false); }
@@ -85,12 +89,12 @@ export function RuleEditor({ inbox, rule, destinations, runtime, permissions, on
         <label>{t('rules.name')}<input maxLength={120} value={name} onChange={event => { setName(event.target.value); setDirty(true); }} /></label>
         <label>{t('rules.trigger')}<select value={draft.trigger || ''} onChange={event => change({
           trigger: event.target.value, filters: draft.filters?.origin ? { origin: draft.filters.origin } : {}, text: undefined,
-        })}><Choices group="triggers" values={TRIGGERS} /></select></label>
+        })}>{!draft.trigger && <option value="">{t('rules.choose')}</option>}<Choices group="triggers" values={TRIGGERS} /></select></label>
         <label>{t('rules.frequency')}<select value={draft.frequency || ''} onChange={event => change({ frequency: event.target.value })}>
-          <Choices group="frequencies" values={FREQUENCIES} />
+          {!draft.frequency && <option value="">{t('rules.choose')}</option>}<Choices group="frequencies" values={FREQUENCIES} />
         </select></label>
         <label>{t('rules.mode')}<select value={draft.mode || ''} onChange={event => change({ mode: event.target.value })}>
-          <Choices group="ruleModes" values={RULE_MODES} />
+          {!draft.mode && <option value="">{t('rules.choose')}</option>}<Choices group="ruleModes" values={RULE_MODES} />
         </select></label>
         <label>{t('rules.event')}<input maxLength={50} placeholder="Lead" value={draft.event_name || ''} onChange={event => change({ event_name: event.target.value })} /></label>
         <label>{t('rules.destination')}<select value={draft.destination_id || ''} onChange={event => change({ destination_id: event.target.value })}>
@@ -127,6 +131,7 @@ export function RuleEditor({ inbox, rule, destinations, runtime, permissions, on
         {permissions.create && <Button type="button" variant="outline" size="sm" onClick={onCreateDestination}>{t('rules.createDestination')}</Button>}
       </div>}
       {draft.mode === 'production' && runtime !== 'production' && <p className="wt-note">{t('rules.productionWhileNotLive')}</p>}
+      {draft.mode === 'test' && runtime === 'production' && <p className="wt-note">{t('rules.observationWhileLive')}</p>}
       <div className="wt-actions">
         {editable && <Button disabled={busy} type="submit">{t('rules.save')}</Button>}
         {rule && permissions.update && <ConfirmButton label={t('rules.publish')} title={t('rules.publishTitle')} body={t('rules.publishBody')}

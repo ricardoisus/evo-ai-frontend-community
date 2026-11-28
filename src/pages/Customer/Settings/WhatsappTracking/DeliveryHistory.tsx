@@ -43,13 +43,16 @@ export function DeliveryHistory({ inbox, destinations, compact = false, canRetry
   }, [inbox, page, status, dataset, mode, reload]);
   async function retry(id: string) {
     setRetrying(id);
-    setFailure(undefined);
     try {
       await trackingApi.retry(inbox, id);
       toast.success(t('history.retried'));
       setReload(value => value + 1);
-    } catch (error) { setFailure(toFailure(error)); }
-    finally { setRetrying(''); }
+    } catch (error) {
+      // A refused attempt says nothing about the list on screen: keep it.
+      const { kind } = toFailure(error);
+      toast.error(kind === 'conflict' ? t('history.retryRefused') : t(kind === 'forbidden' ? 'errors.forbidden' : 'errors.action'));
+      setReload(value => value + 1);
+    } finally { setRetrying(''); }
   }
   const missing = t('history.notRecorded');
   const fields = (item: Delivery): Array<[string, string]> => [

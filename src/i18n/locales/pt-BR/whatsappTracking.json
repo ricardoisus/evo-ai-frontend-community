@@ -60,6 +60,9 @@
     "textCondition": "Condição de texto",
     "noTextCondition": "Sem condição",
     "textValue": "Texto da condição",
+    "observationWhileLive": "Esta regra só observa: nada é enviado à Meta por ela, mesmo com a caixa em produção.",
+    "discard": "Descartar as alterações não salvas?",
+    "choose": "Selecione",
     "productionWhileNotLive": "Nada será enviado à Meta enquanto a caixa não estiver em produção: a regra apenas registra.",
     "save": "Salvar rascunho",
     "saved": "Rascunho salvo.",
@@ -96,6 +99,7 @@
     "text_mismatch": "O texto do exemplo não atende à condição.",
     "different_trigger": "O gatilho é diferente.",
     "ineligible_message": "A mensagem não é elegível para tracking.",
+    "incomplete_draft": "O rascunho salvo está incompleto: escolha um destino antes de simular.",
     "destination_mismatch": "O exemplo corresponde aos filtros, mas o destino escolhido não recebe essa origem ou esse evento."
   },
   "destinations": {
@@ -137,6 +141,7 @@
     "http": "HTTP {{status}}",
     "code": "Código {{code}}",
     "retried": "Nova tentativa agendada.",
+    "retryRefused": "Esta entrega não aceita nova tentativa (prazo encerrado ou estado alterado).",
     "previous": "Anterior",
     "next": "Próxima",
     "page": "Página {{page}} de {{pages}}"
@@ -146,7 +151,7 @@
   "ruleModes": { "test": "Somente observação", "production": "Produção" },
   "deliveryModes": { "observation": "Observação", "production": "Produção", "test": "Teste manual" },
   "operators": { "exact": "É igual a", "contains": "Contém", "starts_with": "Começa com" },
-  "origins": { "website": "Site", "ctwa": "Anúncio · Click to WhatsApp", "chat": "Anúncio · indicação no chat" },
+  "origins": { "website": "Site", "ctwa": "Anúncio · Click to WhatsApp", "chat": "Chat · sem clique no site (site ou anúncio)" },
   "messageTypes": { "text": "Texto", "image": "Imagem", "audio": "Áudio", "video": "Vídeo", "file": "Arquivo", "template": "Modelo" },
   "statuses": {
     "pending": "Pendente",

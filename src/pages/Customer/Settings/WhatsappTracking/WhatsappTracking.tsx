@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, ArrowRight, History, Plus, Radio, Settings2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@evoapi/design-system';
@@ -85,20 +85,29 @@ function InboxTracking({ inbox, permissions }: { inbox: string; permissions: Per
     }).catch(error => { if (live) setFailure(toFailure(error)); });
     return () => { live = false; };
   }, [inbox, reload]);
+  const dirty = useRef(false);
+  const mayDiscard = () => {
+    if (dirty.current && !window.confirm(t('rules.discard'))) return false;
+    dirty.current = false;
+    return true;
+  };
   function open(next: Tab) {
+    if (!mayDiscard()) return false;
     setTab(next);
     setRule(undefined);
     setDestination(undefined);
+    return true;
   }
   const refresh = () => setReload(value => value + 1);
 
-  if (failure) return <ErrorNotice failure={failure} message={t('errors.load')} onRetry={refresh} />;
-  if (!loaded) return <Loading />;
+  const loadError = failure && <ErrorNotice failure={failure} message={t('errors.load')} onRetry={refresh} />;
+  if (!loaded) return loadError || <Loading />;
 
   const newRule = permissions.create && <Button onClick={() => setRule('new')}><Plus size={16} aria-hidden /> {t('rules.new')}</Button>;
   const newDestination = permissions.create &&
     <Button onClick={() => setDestination('new')}><Plus size={16} aria-hidden /> {t('destinations.new')}</Button>;
   return <>
+    {loadError}
     <nav className="wt-nav" aria-label={t('sections')}>
       {tabs.map(({ id, icon: Icon }) => <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => open(id)}>
         <Icon size={16} aria-hidden />{t(`tabs.${id}`)}
@@ -115,9 +124,10 @@ function InboxTracking({ inbox, permissions }: { inbox: string; permissions: Per
     </>}
     {tab === 'rules' && (rule
       ? <RuleEditor key={typeof rule === 'string' ? rule : rule.id} inbox={inbox} rule={rule === 'new' ? undefined : rule}
-          destinations={destinations} runtime={runtime} permissions={permissions} onClose={() => setRule(undefined)}
+          destinations={destinations} runtime={runtime} permissions={permissions}
+          onDirtyChange={value => { dirty.current = value; }} onClose={() => { if (mayDiscard()) setRule(undefined); }}
           onSave={saved => { setRule(saved); refresh(); }} onReload={() => { setRule(undefined); refresh(); }}
-          onCreateDestination={() => { open('destinations'); setDestination('new'); }} />
+          onCreateDestination={() => { if (open('destinations')) setDestination('new'); }} />
       : <>
         <SectionHeader title={t('rules.title')} action={rules.length > 0 && newRule} />
         {!rules.length && <Empty title={t('rules.empty')} action={newRule} />}

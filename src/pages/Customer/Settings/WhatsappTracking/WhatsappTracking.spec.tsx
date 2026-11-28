@@ -103,6 +103,60 @@ it('shows what each delivery came from, with the event ID and event time', async
   expect(within(item).getByText(new Date(delivery.event_time!).toLocaleString('pt-BR'))).toBeInTheDocument();
 });
 
+it('keeps the history on screen when a new attempt is refused', async () => {
+  const stuck = { ...delivery, status: 'configuration_error' };
+  vi.mocked(trackingApi.history).mockResolvedValue({ data: [stuck], meta: { page: 1, per_page: 25, total_count: 1 } });
+  vi.mocked(trackingApi.retry).mockRejectedValue(failure(409, { code: 'conflict', message: 'x' }));
+  const user = await open('Histórico');
+
+  await user.click(await screen.findByRole('button', { name: 'Tentar novamente' }));
+
+  await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith(expect.stringContaining('não aceita nova tentativa')));
+  expect(screen.getByRole('article')).toBeInTheDocument();
+});
+
+it('keeps an open editor when reloading after a save fails', async () => {
+  vi.mocked(trackingApi.saveRule).mockResolvedValue({ ...rule, lock_version: 4 });
+  const user = await open('Regras');
+  await user.click(screen.getByRole('button', { name: 'Abrir configuração de CRA CTWA' }));
+  vi.mocked(trackingApi.rules).mockRejectedValueOnce(failure(500, {}));
+  await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar o Tracking');
+  expect(screen.getByLabelText('Nome')).toBeInTheDocument();
+});
+
+it('asks before discarding an unsaved rule', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const user = await open('Regras');
+  await user.click(screen.getByRole('button', { name: 'Abrir configuração de CRA CTWA' }));
+  await user.type(screen.getByLabelText('Nome'), ' alterada');
+
+  await user.click(screen.getByRole('button', { name: 'Voltar' }));
+  expect(screen.getByLabelText('Nome')).toHaveValue('CRA CTWA alterada');
+  await user.click(screen.getByRole('button', { name: 'Histórico' }));
+  expect(screen.queryByLabelText('Nome')).not.toBeInTheDocument();
+  expect(confirm).toHaveBeenCalledTimes(2);
+  confirm.mockRestore();
+});
+
+it('warns that an observation-only rule sends nothing in a production inbox', async () => {
+  vi.mocked(trackingApi.rules).mockResolvedValue({ data: [rule], meta: { runtime_mode: 'production' } });
+  const user = await open('Regras');
+  await user.click(screen.getByRole('button', { name: 'Abrir configuração de CRA CTWA' }));
+  expect(screen.getByText(/Esta regra só observa/)).toBeInTheDocument();
+});
+
+it('does not call every chat origin an ad, nor preselect missing fields', async () => {
+  const old = { ...rule, draft: {} };
+  vi.mocked(trackingApi.rules).mockResolvedValue({ data: [old], meta: { runtime_mode: 'observation' } });
+  const user = await open('Regras');
+  await user.click(screen.getByRole('button', { name: 'Abrir configuração de CRA CTWA' }));
+
+  expect(within(screen.getByLabelText('Origem')).getByRole('option', { name: 'Chat · sem clique no site (site ou anúncio)' })).toHaveValue('chat');
+  for (const label of ['Gatilho', 'Frequência', 'Modo']) expect(screen.getByLabelText(label)).toHaveValue('');
+});
+
 it('filters history in the selected inbox', async () => {
   const user = await open('Histórico');
   await user.selectOptions(screen.getByLabelText('Status'), 'uncertain');
