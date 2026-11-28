@@ -10,14 +10,21 @@ export type Draft = Partial<{
   filters: Record<string, string>;
   text: { operator: string; value: string };
 }>;
-export type Rule = { id: string; name: string; draft: Draft; published: Draft | null; active: boolean; lock_version: number };
+export type Rule = {
+  id: string; name: string; draft: Draft; published: Draft | null; active: boolean; lock_version: number;
+  publish_problems: string[];
+};
 export type RuntimeMode = 'disabled' | 'observation' | 'production';
 type RuleList = { data: Rule[]; meta: { runtime_mode: RuntimeMode } };
 
-export type Destination = { id: string; name: string; dataset_id: string; credential_configured: boolean };
+export type Inbox = { id: string; name: string; instance_name: string | null };
+export type Destination = {
+  id: string; name: string; dataset_id: string; channel: 'website' | 'messaging' | null; credential_configured: boolean;
+};
 export type Delivery = {
   id: string; event_id: string; event_name: string; dataset_id: string; mode: string; status: string;
-  created_at: string; attempt_count: number;
+  created_at: string; event_time: string | null; origin: string | null; rule_name: string | null;
+  trigger: string | null; stage_name: string | null; attempt_count: number;
   receipts: Array<{ attempt_number: number; status: string; http_status: number | null; error_code: number | null; error_subcode: number | null }>;
 };
 type History = { data: Delivery[]; meta: { page: number; per_page: number; total_count: number } };
@@ -25,6 +32,7 @@ type History = { data: Delivery[]; meta: { page: number; per_page: number; total
 const root = (inbox: string) => `/whatsapp_tracking/${inbox}`;
 
 export const trackingApi = {
+  inboxes: async () => extractData<Inbox[]>(await api.get('/whatsapp_tracking/inboxes')),
   rules: async (inbox: string) => (await api.get<RuleList>(`${root(inbox)}/rules`)).data,
   destinations: async (inbox: string) => extractData<Destination[]>(await api.get(`${root(inbox)}/destinations`)),
   saveRule: async (inbox: string, input: { name: string; draft: Draft }, rule?: Rule) =>
