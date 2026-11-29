@@ -17,7 +17,11 @@ const tone: Record<string, string> = {
 const NO_FILTERS = { status: '', dataset_id: '', mode: '', origin: '', event_name: '', from: '', to: '' };
 
 // The date fields are whole days in the operator's time zone.
-const dayBound = (day: string, time: string) => day ? new Date(`${day}T${time}`).toISOString() : undefined;
+// An empty or unreadable date (a year typed with an extra digit) sets no bound.
+const dayBound = (day: string, time: string) => {
+  const bound = new Date(`${day}T${time}`);
+  return Number.isNaN(bound.getTime()) ? undefined : bound.toISOString();
+};
 
 export function DeliveryHistory({ inbox, destinations, events = [], compact = false, canRetry = false }: {
   inbox: string; destinations: Destination[]; events?: string[]; compact?: boolean; canRetry?: boolean;
@@ -59,7 +63,11 @@ export function DeliveryHistory({ inbox, destinations, events = [], compact = fa
         setPages(Math.max(1, Math.ceil(meta.total_count / meta.per_page)));
       }).catch(error => {
         if (!live) return;
-        if (another) setDeliveries([]);
+        if (another) {
+          // The list on screen no longer belongs to any query.
+          setDeliveries([]);
+          shown.current = '';
+        }
         setFailure(toFailure(error));
       }).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };

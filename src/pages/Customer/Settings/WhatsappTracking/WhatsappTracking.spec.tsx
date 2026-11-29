@@ -313,6 +313,32 @@ it('filters history by origin, event and period', async () => {
   await waitFor(() => expect(trackingApi.history).toHaveBeenLastCalledWith('cra', expect.objectContaining({ origin: undefined, from: undefined })));
 });
 
+it('ignores a period bound that is not a real date', async () => {
+  const user = await open('Histórico');
+  const [from, to] = [screen.getByLabelText('De'), screen.getByLabelText('Até')];
+  await user.selectOptions(screen.getByLabelText('Status'), 'uncertain');
+  for (const field of [from, to]) fireEvent.change(field, { target: { value: '20260-01-01' } });
+
+  expect(from).toHaveValue('20260-01-01');
+  expect(to).toHaveValue('20260-01-01');
+  await waitFor(() => expect(trackingApi.history).toHaveBeenLastCalledWith('cra',
+    expect.objectContaining({ status: 'uncertain', from: undefined, to: undefined })));
+});
+
+it('shows loading, not an empty history, when returning from a filter that failed', async () => {
+  history(delivery);
+  const user = await open('Histórico');
+  await screen.findByRole('article');
+  vi.mocked(trackingApi.history).mockRejectedValueOnce(failure(500, {}));
+  await user.selectOptions(screen.getByLabelText('Status'), 'uncertain');
+  await screen.findByRole('alert');
+
+  vi.mocked(trackingApi.history).mockReturnValue(new Promise(() => {}));
+  await user.selectOptions(screen.getByLabelText('Status'), '');
+  expect(screen.getByRole('status')).toBeInTheDocument();
+  expect(screen.queryByText(i18n.t('whatsappTracking:history.empty'))).not.toBeInTheDocument();
+});
+
 it('copies the full event ID', async () => {
   history(delivery);
   const user = await open('Histórico');
