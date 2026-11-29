@@ -6,10 +6,14 @@ import { pipelinesService } from '@/services/pipelines/pipelinesService';
 import { trackingApi, type Destination, type Draft, type Rule, type RuntimeMode } from './trackingApi';
 import { Choices, ConfirmButton, ErrorNotice, SectionHeader } from './shared';
 import { toFailure, type Failure } from './failure';
-import { FREQUENCIES, MESSAGE_TYPES, OPERATORS, ORIGINS, RULE_MODES, TRIGGERS } from './options';
+import { EVENTS, FREQUENCIES, MESSAGE_TYPES, OPERATORS, ORIGINS, RULE_MODES, TRIGGERS } from './options';
 import { hasUnpublishedChanges } from './ruleState';
 
 type Option = { id: string; name: string };
+const isStandard = (name?: string) => EVENTS.some(event => event === name);
+const FILTER_LABELS: Record<string, string> = {
+  origin: 'origin', message_type: 'messageType', pipeline_id: 'pipeline', stage_id: 'stage', from_stage_id: 'fromStage',
+};
 
 export function RuleEditor({ inbox, rule, destinations, runtime, permissions, onClose, onSave, onReload, onCreateDestination, onDirtyChange }: {
   inbox: string; rule?: Rule; destinations: Destination[]; runtime: RuntimeMode;
@@ -25,9 +29,11 @@ export function RuleEditor({ inbox, rule, destinations, runtime, permissions, on
   const [failure, setFailure] = useState<Failure>();
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [customEvent, setCustomEvent] = useState(() => Boolean(rule?.draft.event_name) && !isStandard(rule?.draft.event_name));
   const editable = rule ? permissions.update : permissions.create;
   const pipelineId = draft.filters?.pipeline_id;
   const stageTrigger = draft.trigger === 'stage_entered';
+  const chosen = destinations.find(item => item.id === draft.destination_id);
 
   useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
   useEffect(() => {
@@ -96,11 +102,25 @@ export function RuleEditor({ inbox, rule, destinations, runtime, permissions, on
         <label>{t('rules.mode')}<select value={draft.mode || ''} onChange={event => change({ mode: event.target.value })}>
           {!draft.mode && <option value="">{t('rules.choose')}</option>}<Choices group="ruleModes" values={RULE_MODES} />
         </select></label>
-        <label>{t('rules.event')}<input maxLength={50} placeholder="Lead" value={draft.event_name || ''} onChange={event => change({ event_name: event.target.value })} /></label>
-        <label>{t('rules.destination')}<select value={draft.destination_id || ''} onChange={event => change({ destination_id: event.target.value })}>
-          <option value="">{t('rules.selectDestination')}</option>
-          {destinations.map(item => <option key={item.id} value={item.id}>{item.name} · {t(`channels.${item.channel || 'unknown'}`)}</option>)}
+        <label>{t('rules.event')}<select value={customEvent ? 'custom' : draft.event_name || ''} onChange={event => {
+          const custom = event.target.value === 'custom';
+          setCustomEvent(custom);
+          change({ event_name: custom ? '' : event.target.value });
+        }}>
+          <option value="">{t('rules.choose')}</option>
+          {EVENTS.map(name => <option key={name} value={name}>{name}</option>)}
+          <option value="custom">{t('rules.customEvent')}</option>
         </select></label>
+        {customEvent && <label>{t('rules.customEventName')}<input maxLength={50} value={draft.event_name || ''}
+          onChange={event => change({ event_name: event.target.value })} /></label>}
+        <div>
+          <label>{t('rules.destination')}<select aria-describedby={chosen ? 'wt-destination-channel' : undefined}
+            value={draft.destination_id || ''} onChange={event => change({ destination_id: event.target.value })}>
+            <option value="">{t('rules.selectDestination')}</option>
+            {destinations.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select></label>
+          {chosen && <small id="wt-destination-channel">{t(`channels.${chosen.channel || 'unknown'}`)}</small>}
+        </div>
         <label>{t('rules.origin')}<select value={draft.filters?.origin || ''} onChange={event => changeFilter('origin', event.target.value)}>
           <option value="">{t('rules.anyOrigin')}</option><Choices group="origins" values={ORIGINS} />
         </select></label>
@@ -151,8 +171,14 @@ export function RuleEditor({ inbox, rule, destinations, runtime, permissions, on
 
 function Simulation({ inbox, rule, stages, dirty }: { inbox: string; rule: Rule; stages: Option[]; dirty: boolean }) {
   const { t } = useTranslation('whatsappTracking');
-  const [example, setExample] = useState<Record<string, string>>({});
+  // Starts from what the rule asks for; the operator changes what the example should test.
+  const [example, setExample] = useState<Record<string, string>>(() => Object.fromEntries(
+    ['origin', 'message_type', 'stage_id', 'from_stage_id'].flatMap(key => {
+      const value = rule.draft.filters?.[key];
+      return value ? [[key, value]] : [];
+    })));
   const [result, setResult] = useState('');
+  const [failed, setFailed] = useState<string[]>([]);
   const [failure, setFailure] = useState<Failure>();
   const [busy, setBusy] = useState(false);
   const stageTrigger = rule.draft.trigger === 'stage_entered';
@@ -169,6 +195,7 @@ function Simulation({ inbox, rule, stages, dirty }: { inbox: string; rule: Rule;
     try {
       const output = await trackingApi.simulate(inbox, rule, { ...pipeline, ...facts, confirmed: true });
       setResult(output.result);
+      setFailed(output.failed_filters || []);
     } catch (error) { setFailure(toFailure(error)); }
     finally { setBusy(false); }
   }
@@ -196,6 +223,11 @@ function Simulation({ inbox, rule, stages, dirty }: { inbox: string; rule: Rule;
     <Button type="button" variant="outline" disabled={busy || dirty} onClick={() => void simulate()}>{t('simulation.run')}</Button>
     {dirty && <p>{t('simulation.saveFirst')}</p>}
     {failure && <ErrorNotice failure={failure} />}
-    {result && <p role="status" className={`wt-note ${result === 'matched' ? 'wt-note-ok' : ''}`}>{t(`results.${result}`, { defaultValue: result })}</p>}
+    {result && <p role="status" className={`wt-note ${result === 'matched' ? 'wt-note-ok' : ''}`}>
+      {t(`results.${result}`, { defaultValue: result })}
+      {failed.length > 0 && <span>{t('simulation.failed', {
+        filters: failed.map(key => FILTER_LABELS[key] ? t(`rules.${FILTER_LABELS[key]}`) : t('inbox')).join(', '),
+      })}</span>}
+    </p>}
   </div>;
 }
