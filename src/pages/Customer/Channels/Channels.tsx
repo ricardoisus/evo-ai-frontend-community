@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
+import { extractError } from '@/utils/apiHelpers';
 import {
   Button,
   Dialog,
@@ -143,7 +144,9 @@ export default function Channels() {
       closeDeleteModal();
     } catch (e: unknown) {
       console.error('Failed to remove channel:', e);
-      toast.error((e as Error)?.message || t('errors.removeError'));
+      // The server explains why some inboxes cannot be removed.
+      const refusal = (e as { response?: { status?: number } })?.response?.status === 422 ? extractError(e).message : '';
+      toast.error(refusal || (e as Error)?.message || t('errors.removeError'));
 
       // Refresh list on error to restore correct state
       await fetchInboxes();

@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Activity, ArrowRight, History, Plus, Radio, Settings2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@evoapi/design-system';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePermissions } from '@/contexts/PermissionsContext';
+import { useUnsavedNavigationGuard } from '@/components/instagram-amh/useUnsavedNavigationGuard';
 import { trackingApi, type Destination, type Inbox, type Rule, type RuntimeMode } from './trackingApi';
 import { DeliveryHistory } from './DeliveryHistory';
 import { DestinationEditor } from './DestinationEditor';
 import { RuleEditor } from './RuleEditor';
 import { Empty, ErrorNotice, Loading, SectionHeader } from './shared';
+import { formatDate } from './format';
 import { toFailure, type Failure } from './failure';
 import { hasUnpublishedChanges } from './ruleState';
 import './tracking.css';
@@ -36,6 +38,20 @@ function TrackingScreen({ permissions }: { permissions: Permissions }) {
   const [inboxes, setInboxes] = useState<Inbox[]>();
   const [inboxId, setInboxId] = useState('');
   const [failure, setFailure] = useState<Failure>();
+  const [dirty, setDirty] = useState(false);
+  const discardMessage = t('rules.discard');
+  useUnsavedNavigationGuard(dirty, discardMessage);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+  const mayDiscard = () => {
+    if (dirty && !window.confirm(discardMessage)) return false;
+    setDirty(false);
+    return true;
+  };
   const load = useCallback(() => {
     setFailure(undefined);
     trackingApi.inboxes().then(items => {
@@ -53,20 +69,24 @@ function TrackingScreen({ permissions }: { permissions: Permissions }) {
     {!failure && !inboxes && <Loading />}
     {inboxes && !inboxes.length && <Empty title={t('noInbox')} />}
     {Boolean(inboxes?.length) && <label className="wt-inbox">{t('inbox')}
-      <select value={inboxId} onChange={event => setInboxId(event.target.value)}>
+      <select value={inboxId} onChange={event => { const next = event.target.value; if (mayDiscard()) setInboxId(next); }}>
         <option value="">{t('selectInbox')}</option>
         {inboxes?.map(box => <option key={box.id} value={box.id}>{box.name}{box.instance_name ? ` · ${box.instance_name}` : ''}</option>)}
       </select>
     </label>}
-    {inboxId && <InboxTracking key={inboxId} inbox={inboxId} permissions={permissions} />}
+    {inboxId && <InboxTracking key={inboxId} inbox={inboxId} permissions={permissions}
+      onDirtyChange={setDirty} mayDiscard={mayDiscard} />}
   </section>;
 }
 
-function InboxTracking({ inbox, permissions }: { inbox: string; permissions: Permissions }) {
-  const { t } = useTranslation('whatsappTracking');
+function InboxTracking({ inbox, permissions, onDirtyChange, mayDiscard }: {
+  inbox: string; permissions: Permissions; onDirtyChange: (dirty: boolean) => void; mayDiscard: () => boolean;
+}) {
+  const { t, i18n } = useTranslation('whatsappTracking');
   const [tab, setTab] = useState<Tab>('overview');
   const [rules, setRules] = useState<Rule[]>([]);
   const [runtime, setRuntime] = useState<RuntimeMode>('disabled');
+  const [lastMatch, setLastMatch] = useState<string | null>();
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [rule, setRule] = useState<Rule | 'new'>();
   const [destination, setDestination] = useState<Destination | 'new'>();
@@ -80,17 +100,12 @@ function InboxTracking({ inbox, permissions }: { inbox: string; permissions: Per
       if (!live) return;
       setRules(rules.data);
       setRuntime(rules.meta.runtime_mode);
+      setLastMatch(rules.meta.last_match_at);
       setDestinations(destinations);
       setLoaded(true);
     }).catch(error => { if (live) setFailure(toFailure(error)); });
     return () => { live = false; };
   }, [inbox, reload]);
-  const dirty = useRef(false);
-  const mayDiscard = () => {
-    if (dirty.current && !window.confirm(t('rules.discard'))) return false;
-    dirty.current = false;
-    return true;
-  };
   function open(next: Tab) {
     if (!mayDiscard()) return false;
     setTab(next);
@@ -99,6 +114,8 @@ function InboxTracking({ inbox, permissions }: { inbox: string; permissions: Per
     return true;
   }
   const refresh = () => setReload(value => value + 1);
+  const ruleEvents = rules.flatMap(item => [item.draft.event_name, item.published?.event_name]).filter(Boolean) as string[];
+  const configured = destinations.filter(item => item.credential_configured).length;
 
   const loadError = failure && <ErrorNotice failure={failure} message={t('errors.load')} onRetry={refresh} />;
   if (!loaded) return loadError || <Loading />;
@@ -116,17 +133,26 @@ function InboxTracking({ inbox, permissions }: { inbox: string; permissions: Per
     <p className={`wt-runtime wt-runtime-${runtime}`}>{t(`runtime.${runtime}`)}</p>
     {tab === 'overview' && <>
       <div className="wt-metrics">
-        <div><strong>{rules.length}</strong><span>{t('metrics.rules')}</span></div>
-        <div><strong>{rules.filter(item => item.active).length}</strong><span>{t('metrics.active')}</span></div>
-        <div><strong>{destinations.filter(item => item.credential_configured).length}</strong><span>{t('metrics.destinations')}</span></div>
+        <div><strong>{rules.length}</strong><span>{t('metrics.rules', { count: rules.length })}</span></div>
+        <div><strong>{rules.filter(item => item.active).length}</strong>
+          <span>{t('metrics.active', { count: rules.filter(item => item.active).length })}</span></div>
+        <div><strong>{configured}</strong><span>{t('metrics.destinations', { count: configured })}</span></div>
+        {lastMatch !== undefined && <div className="wt-metric-wide">
+          <strong>{lastMatch ? formatDate(lastMatch, i18n.language) : t('metrics.never')}</strong><span>{t('metrics.lastMatch')}</span>
+        </div>}
       </div>
-      <div className="wt-panel"><h2>{t('latest')}</h2><DeliveryHistory inbox={inbox} destinations={destinations} compact /></div>
+      <div className="wt-panel">
+        <SectionHeader title={t('latest')}
+          action={<Button variant="outline" size="sm" onClick={() => open('history')}>{t('history.seeAll')}</Button>} />
+        <DeliveryHistory inbox={inbox} destinations={destinations} compact />
+      </div>
     </>}
     {tab === 'rules' && (rule
       ? <RuleEditor key={typeof rule === 'string' ? rule : rule.id} inbox={inbox} rule={rule === 'new' ? undefined : rule}
           destinations={destinations} runtime={runtime} permissions={permissions}
-          onDirtyChange={value => { dirty.current = value; }} onClose={() => { if (mayDiscard()) setRule(undefined); }}
-          onSave={saved => { setRule(saved); refresh(); }} onReload={() => { setRule(undefined); refresh(); }}
+          onDirtyChange={onDirtyChange} onClose={() => { if (mayDiscard()) setRule(undefined); }}
+          onSave={saved => { setRule(saved); refresh(); }}
+          onReload={() => { onDirtyChange(false); setRule(undefined); refresh(); }}
           onCreateDestination={() => { if (open('destinations')) setDestination('new'); }} />
       : <>
         <SectionHeader title={t('rules.title')} action={rules.length > 0 && newRule} />
@@ -149,8 +175,9 @@ function InboxTracking({ inbox, permissions }: { inbox: string; permissions: Per
       </>)}
     {tab === 'destinations' && (destination
       ? <DestinationEditor key={typeof destination === 'string' ? destination : destination.id} inbox={inbox}
-          destination={destination === 'new' ? undefined : destination} onClose={() => setDestination(undefined)}
-          onSave={() => { setDestination(undefined); refresh(); }} />
+          destination={destination === 'new' ? undefined : destination} onDirtyChange={onDirtyChange}
+          onClose={() => { if (mayDiscard()) setDestination(undefined); }}
+          onSave={() => { onDirtyChange(false); setDestination(undefined); refresh(); }} />
       : <>
         <SectionHeader title={t('destinations.title')} action={destinations.length > 0 && newDestination} />
         {!destinations.length && <Empty title={t('destinations.empty')} action={newDestination} />}
@@ -162,7 +189,8 @@ function InboxTracking({ inbox, permissions }: { inbox: string; permissions: Per
               </span>
             </div>
             <h3>{item.name}</h3>
-            <p>{t(`channels.${item.channel || 'unknown'}`)} · {t('destinations.dataset', { id: item.dataset_id })}</p>
+            <p>{t(`channels.${item.channel || 'unknown'}`)}<br />{t('destinations.dataset', { id: item.dataset_id })}</p>
+            {!item.credential_configured && <p className="wt-hint">{t('destinations.pendingHelp')}</p>}
             {permissions.update && <Button variant="outline" aria-label={t('destinations.editNamed', { name: item.name })}
               onClick={() => setDestination(item)}>
               {t('destinations.edit')} <ArrowRight size={15} aria-hidden />
@@ -172,7 +200,7 @@ function InboxTracking({ inbox, permissions }: { inbox: string; permissions: Per
       </>)}
     {tab === 'history' && <>
       <SectionHeader title={t('history.title')} />
-      <DeliveryHistory inbox={inbox} destinations={destinations} canRetry={permissions.update} />
+      <DeliveryHistory inbox={inbox} destinations={destinations} events={ruleEvents} canRetry={permissions.update} />
     </>}
   </>;
 }

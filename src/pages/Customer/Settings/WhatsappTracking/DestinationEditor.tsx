@@ -6,8 +6,8 @@ import { trackingApi, type Destination } from './trackingApi';
 import { ErrorNotice, SectionHeader } from './shared';
 import { toFailure, type Failure } from './failure';
 
-export function DestinationEditor({ inbox, destination, onClose, onSave }: {
-  inbox: string; destination?: Destination; onClose: () => void; onSave: () => void;
+export function DestinationEditor({ inbox, destination, onClose, onSave, onDirtyChange }: {
+  inbox: string; destination?: Destination; onClose: () => void; onSave: () => void; onDirtyChange: (dirty: boolean) => void;
 }) {
   const { t } = useTranslation('whatsappTracking');
   const [failure, setFailure] = useState<Failure>();
@@ -31,7 +31,7 @@ export function DestinationEditor({ inbox, destination, onClose, onSave }: {
     <SectionHeader title={t(destination ? 'destinations.edit' : 'destinations.new')}
       action={<Button variant="ghost" onClick={onClose}>{t('back')}</Button>} />
     {failure && <ErrorNotice failure={failure} />}
-    <form onSubmit={save}>
+    <form onSubmit={save} onChange={() => onDirtyChange(true)}>
       <fieldset className="wt-grid" disabled={busy}>
         <label>{t('destinations.name')}<input name="name" defaultValue={destination?.name} maxLength={120} required /></label>
         <label>{t('destinations.datasetId')}

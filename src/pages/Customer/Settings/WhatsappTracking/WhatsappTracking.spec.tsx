@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Link, MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import '@/i18n/config';
 import i18n from '@/i18n/config';
@@ -36,13 +37,15 @@ const destination: Destination = {
 const delivery: Delivery = {
   id: 'x1', event_id: 'abc123def456', event_name: 'Lead', dataset_id: '999', mode: 'observation', status: 'observed',
   created_at: '2026-11-28T15:00:05Z', event_time: '2026-11-28T14:59:00Z', origin: 'website', rule_name: 'CRA · Lead site',
-  trigger: 'stage_entered', stage_name: 'Pré-Qualificado', attempt_count: 0, receipts: [],
+  trigger: 'stage_entered', stage_name: 'Pré-Qualificado', attempt_count: 0, receipts: [], retryable: false,
 };
 const failure = (status: number, error: object) => ({ response: { status, data: { success: false, error } } });
 
+const renderScreen = () => render(<MemoryRouter><Link to="/other">Sair do Tracking</Link><WhatsappTracking /></MemoryRouter>);
+
 async function open(section?: string) {
   const user = userEvent.setup();
-  render(<WhatsappTracking />);
+  renderScreen();
   await screen.findByRole('navigation', { name: 'Seções de Tracking' });
   if (section) await user.click(screen.getByRole('button', { name: section }));
   return user;
@@ -61,7 +64,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 it('keeps the screen to administrators', () => {
   mocks.role = 'agent';
-  render(<WhatsappTracking />);
+  renderScreen();
   expect(screen.getByRole('alert')).toHaveTextContent('disponível para administradores');
   expect(trackingApi.inboxes).not.toHaveBeenCalled();
 });
@@ -74,14 +77,14 @@ it('selects the only inbox the module serves', async () => {
 
 it('explains when no inbox is served', async () => {
   vi.mocked(trackingApi.inboxes).mockResolvedValue([]);
-  render(<WhatsappTracking />);
+  renderScreen();
   expect(await screen.findByText(/Nenhuma caixa atendida pelo Tracking/)).toBeInTheDocument();
 });
 
 it('shows one readable error with a retry instead of the server text', async () => {
   vi.mocked(trackingApi.rules).mockRejectedValueOnce(failure(500, { message: 'Internal Server Error' }));
   const user = userEvent.setup();
-  render(<WhatsappTracking />);
+  renderScreen();
 
   const alert = await screen.findByRole('alert');
   expect(alert).toHaveTextContent('Não foi possível carregar o Tracking');
@@ -104,7 +107,7 @@ it('shows what each delivery came from, with the event ID and event time', async
 });
 
 it('keeps the history on screen when a new attempt is refused', async () => {
-  const stuck = { ...delivery, status: 'configuration_error' };
+  const stuck = { ...delivery, status: 'configuration_error', retryable: true };
   vi.mocked(trackingApi.history).mockResolvedValue({ data: [stuck], meta: { page: 1, per_page: 25, total_count: 1 } });
   vi.mocked(trackingApi.retry).mockRejectedValue(failure(409, { code: 'conflict', message: 'x' }));
   const user = await open('Histórico');
@@ -266,4 +269,202 @@ it('keeps the credential reference when editing a destination without typing it'
 
   await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith('Destino salvo.'));
   expect(trackingApi.saveDestination).toHaveBeenCalledWith('cra', { name: 'Mensagens', dataset_id: undefined, credential_ref: undefined }, 'd1');
+});
+
+async function openRule() {
+  const user = await open('Regras');
+  await user.click(screen.getByRole('button', { name: 'Abrir configuração de CRA CTWA' }));
+  return user;
+}
+const history = (...data: Delivery[]) =>
+  vi.mocked(trackingApi.history).mockResolvedValue({ data, meta: { page: 1, per_page: 25, total_count: data.length } });
+
+it('offers a new attempt only when the API accepts it', async () => {
+  history({ ...delivery, status: 'exhausted', retryable: false });
+  await open('Histórico');
+  await screen.findByRole('article');
+  expect(screen.queryByRole('button', { name: 'Tentar novamente' })).not.toBeInTheDocument();
+});
+
+it('keeps the list mounted while it refreshes after a new attempt', async () => {
+  history({ ...delivery, status: 'configuration_error', retryable: true });
+  vi.mocked(trackingApi.retry).mockResolvedValue({} as never);
+  const user = await open('Histórico');
+  const article = await screen.findByRole('article');
+  vi.mocked(trackingApi.history).mockClear().mockReturnValue(new Promise(() => {}));
+  await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+
+  await waitFor(() => expect(trackingApi.history).toHaveBeenCalledTimes(1));
+  expect(article).toBeInTheDocument();
+});
+
+it('filters history by origin, event and period', async () => {
+  const user = await open('Histórico');
+  await user.selectOptions(screen.getByLabelText('Origem'), 'ctwa');
+  await user.selectOptions(screen.getByLabelText('Evento'), 'QualifiedLead');
+  fireEvent.change(screen.getByLabelText('De'), { target: { value: '2026-11-20' } });
+  fireEvent.change(screen.getByLabelText('Até'), { target: { value: '2026-11-21' } });
+
+  await waitFor(() => expect(trackingApi.history).toHaveBeenLastCalledWith('cra', expect.objectContaining({
+    origin: 'ctwa', event_name: 'QualifiedLead',
+    from: new Date('2026-11-20T00:00:00').toISOString(), to: new Date('2026-11-21T23:59:59').toISOString(),
+  })));
+  await user.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+  await waitFor(() => expect(trackingApi.history).toHaveBeenLastCalledWith('cra', expect.objectContaining({ origin: undefined, from: undefined })));
+});
+
+it('ignores a period bound that is not a real date', async () => {
+  const user = await open('Histórico');
+  const [from, to] = [screen.getByLabelText('De'), screen.getByLabelText('Até')];
+  await user.selectOptions(screen.getByLabelText('Status'), 'uncertain');
+  for (const field of [from, to]) fireEvent.change(field, { target: { value: '20260-01-01' } });
+
+  expect(from).toHaveValue('20260-01-01');
+  expect(to).toHaveValue('20260-01-01');
+  await waitFor(() => expect(trackingApi.history).toHaveBeenLastCalledWith('cra',
+    expect.objectContaining({ status: 'uncertain', from: undefined, to: undefined })));
+});
+
+it('shows loading, not an empty history, when returning from a filter that failed', async () => {
+  history(delivery);
+  const user = await open('Histórico');
+  await screen.findByRole('article');
+  vi.mocked(trackingApi.history).mockRejectedValueOnce(failure(500, {}));
+  await user.selectOptions(screen.getByLabelText('Status'), 'uncertain');
+  await screen.findByRole('alert');
+
+  vi.mocked(trackingApi.history).mockReturnValue(new Promise(() => {}));
+  await user.selectOptions(screen.getByLabelText('Status'), '');
+  expect(screen.getByRole('status')).toBeInTheDocument();
+  expect(screen.queryByText(i18n.t('whatsappTracking:history.empty'))).not.toBeInTheDocument();
+});
+
+it('copies the full event ID', async () => {
+  history(delivery);
+  const user = await open('Histórico');
+  await user.click(await screen.findByRole('button', { name: 'Copiar ID do evento' }));
+  expect(await navigator.clipboard.readText()).toBe(delivery.event_id);
+  expect(mocks.toast.success).toHaveBeenCalledWith('ID copiado.');
+});
+
+it('shows in the overview when the capture last matched', async () => {
+  const when = '2026-11-29T15:00:00Z';
+  vi.mocked(trackingApi.rules).mockResolvedValue({ data: [rule], meta: { runtime_mode: 'observation', last_match_at: when } });
+  await open();
+  expect(screen.getByText(new Date(when).toLocaleString('pt-BR'))).toBeInTheDocument();
+  expect(screen.getByText('Última correspondência')).toBeInTheDocument();
+});
+
+it('says when nothing has matched yet', async () => {
+  vi.mocked(trackingApi.rules).mockResolvedValue({ data: [rule], meta: { runtime_mode: 'observation', last_match_at: null } });
+  await open();
+  expect(screen.getByText('Nenhuma ainda')).toBeInTheDocument();
+});
+
+it('summarises the latest deliveries in the overview and leads to the history', async () => {
+  history(delivery);
+  const user = await open();
+  expect(await screen.findByText('Lead')).toBeInTheDocument();
+  expect(screen.queryByText(delivery.event_id)).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Ver histórico completo' }));
+  expect(await screen.findByText(delivery.event_id)).toBeInTheDocument();
+});
+
+it('counts in the singular and says what to do about a pending credential', async () => {
+  vi.mocked(trackingApi.destinations).mockResolvedValue([destination, { ...destination, id: 'd2', name: 'Site', credential_configured: false }]);
+  const user = await open();
+  expect(screen.getByText('Destino com credencial')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Destinos Meta' }));
+  expect(screen.getByText(/variável da referência não está definida no servidor/)).toBeInTheDocument();
+});
+
+it('offers the Meta event as a list with room for a custom name', async () => {
+  vi.mocked(trackingApi.saveRule).mockResolvedValue(rule);
+  const user = await openRule();
+  const event = screen.getByLabelText('Evento Meta');
+  expect(within(event).getAllByRole('option').map(option => option.textContent))
+    .toEqual(['Selecione', 'Lead', 'LeadSubmitted', 'QualifiedLead', 'Outro nome…']);
+  await user.selectOptions(event, 'custom');
+  await user.type(screen.getByLabelText('Nome do evento personalizado'), 'Contrato');
+  await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
+
+  expect(trackingApi.saveRule).toHaveBeenCalledWith('cra', expect.objectContaining({
+    draft: expect.objectContaining({ event_name: 'Contrato' }),
+  }), rule);
+});
+
+it('starts the simulation from the rule filters and names the ones that failed', async () => {
+  const filtered = { ...rule, draft: { ...rule.draft, filters: { origin: 'website', message_type: 'text' } } };
+  vi.mocked(trackingApi.rules).mockResolvedValue({ data: [filtered], meta: { runtime_mode: 'observation' } });
+  vi.mocked(trackingApi.simulate).mockResolvedValue({ result: 'filter_mismatch', failed_filters: ['origin', 'message_type'] });
+  const user = await openRule();
+  expect(screen.getByLabelText('Origem do exemplo')).toHaveValue('website');
+  expect(screen.getByLabelText('Tipo da mensagem de exemplo')).toHaveValue('text');
+  await user.click(screen.getByRole('button', { name: 'Simular regra' }));
+
+  expect(await screen.findByRole('status')).toHaveTextContent('Não atendeu: Origem, Tipo de mensagem.');
+});
+
+it('does not ask to discard after reloading a conflicted rule', async () => {
+  const confirm = vi.spyOn(window, 'confirm');
+  vi.mocked(trackingApi.saveRule).mockRejectedValue(failure(409, { code: 'conflict', message: 'x' }));
+  const user = await openRule();
+  await user.type(screen.getByLabelText('Nome'), ' alterada');
+  await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
+  await user.click(await screen.findByRole('button', { name: 'Atualizar lista' }));
+  await user.click(screen.getByRole('button', { name: 'Histórico' }));
+
+  expect(confirm).not.toHaveBeenCalled();
+  confirm.mockRestore();
+});
+
+it('asks before changing inbox, leaving the page or reloading with unsaved edits', async () => {
+  vi.mocked(trackingApi.inboxes).mockResolvedValue([
+    { id: 'cra', name: 'CRA', instance_name: null }, { id: 'b', name: 'Outra', instance_name: null },
+  ]);
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  const user = userEvent.setup();
+  renderScreen();
+  await user.selectOptions(await screen.findByLabelText('Caixa de WhatsApp'), 'cra');
+  await user.click(await screen.findByRole('button', { name: 'Regras' }));
+  await user.click(screen.getByRole('button', { name: 'Abrir configuração de CRA CTWA' }));
+  const unload = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect(unload()).toBe(false);
+  await user.type(screen.getByLabelText('Nome'), ' alterada');
+
+  await user.selectOptions(screen.getByLabelText('Caixa de WhatsApp'), 'b');
+  expect(screen.getByLabelText('Caixa de WhatsApp')).toHaveValue('cra');
+  await user.click(screen.getByRole('link', { name: 'Sair do Tracking' }));
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(unload()).toBe(true);
+  expect(screen.getByLabelText('Nome')).toHaveValue('CRA CTWA alterada');
+  confirm.mockRestore();
+});
+
+it('asks before discarding an edited destination', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  const user = await open('Destinos Meta');
+  await user.click(screen.getByRole('button', { name: 'Editar destino Mensagens' }));
+  await user.type(screen.getByLabelText('Nome'), ' novo');
+  await user.click(screen.getByRole('button', { name: 'Voltar' }));
+  await user.click(screen.getByRole('button', { name: 'Histórico' }));
+
+  expect(confirm).toHaveBeenCalledTimes(2);
+  expect(screen.getByLabelText('Nome')).toHaveValue('Mensagens novo');
+  confirm.mockRestore();
+});
+
+it('has the screen translated in every language of the app', () => {
+  const keys = (value: object, prefix = ''): string[] => Object.entries(value).flatMap(([key, item]) =>
+    typeof item === 'string' ? [prefix + key] : keys(item as object, `${prefix}${key}.`));
+  const base = i18n.getResourceBundle('pt-BR', 'whatsappTracking');
+  for (const language of ['en', 'es', 'fr', 'it']) {
+    const bundle = i18n.getResourceBundle(language, 'whatsappTracking');
+    expect(keys(bundle).sort()).toEqual(keys(base).sort());
+    expect(bundle.subtitle).not.toBe(base.subtitle);
+  }
 });

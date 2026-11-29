@@ -8,13 +8,30 @@
   "selectInbox": "Selecione uma caixa",
   "noInbox": "Nenhuma caixa atendida pelo Tracking. O módulo funciona somente com a caixa WhatsApp anexada à instância da CRA.",
   "sections": "Seções de Tracking",
-  "tabs": { "overview": "Visão geral", "rules": "Regras", "destinations": "Destinos Meta", "history": "Histórico" },
+  "tabs": {
+    "overview": "Visão geral",
+    "rules": "Regras",
+    "destinations": "Destinos Meta",
+    "history": "Histórico"
+  },
   "runtime": {
     "disabled": "Captura desativada nesta caixa. Nada é registrado.",
     "observation": "Captura em observação: as correspondências ficam no Histórico e nada é enviado à Meta.",
     "production": "Produção ativa para esta caixa: regras em produção enviam conversões à Meta."
   },
-  "metrics": { "rules": "Regras configuradas", "active": "Regras publicadas e ativas", "destinations": "Destinos com credencial" },
+  "metrics": {
+    "rules_one": "Regra configurada",
+    "rules_other": "Regras configuradas",
+    "rules_many": "Regras configuradas",
+    "active_one": "Regra publicada e ativa",
+    "active_other": "Regras publicadas e ativas",
+    "active_many": "Regras publicadas e ativas",
+    "destinations_one": "Destino com credencial",
+    "destinations_other": "Destinos com credencial",
+    "destinations_many": "Destinos com credencial",
+    "lastMatch": "Última correspondência",
+    "never": "Nenhuma ainda"
+  },
   "latest": "Últimas entregas",
   "errors": {
     "load": "Não foi possível carregar o Tracking. Verifique a conexão e tente novamente.",
@@ -78,7 +95,9 @@
     "pauseBody": "Eventos que chegarem enquanto a regra estiver pausada não serão registrados nem reprocessados depois.",
     "pauseConfirm": "Pausar regra",
     "cancel": "Cancelar",
-    "reload": "Atualizar lista"
+    "reload": "Atualizar lista",
+    "customEvent": "Outro nome…",
+    "customEventName": "Nome do evento personalizado"
   },
   "simulation": {
     "title": "Simulação",
@@ -90,7 +109,8 @@
     "stage": "Etapa de entrada no exemplo",
     "fromStage": "Etapa anterior no exemplo",
     "run": "Simular regra",
-    "saveFirst": "Salve o rascunho para simular a versão atual."
+    "saveFirst": "Salve o rascunho para simular a versão atual.",
+    "failed": "Não atendeu: {{filters}}."
   },
   "results": {
     "matched": "O exemplo corresponde à regra.",
@@ -110,16 +130,21 @@
     "empty": "Nenhum destino criado para esta caixa.",
     "configured": "Credencial configurada",
     "pending": "Credencial pendente",
-    "dataset": "Dataset {{id}}",
+    "dataset": "ID {{id}}",
     "name": "Nome",
     "datasetId": "ID do dataset",
     "credential": "Referência da credencial",
     "credentialHelp": "Nome da variável no servidor. O valor da credencial nunca passa pelo navegador.",
     "credentialKeep": "Deixe em branco para manter a referência atual.",
     "save": "Salvar destino",
-    "saved": "Destino salvo."
+    "saved": "Destino salvo.",
+    "pendingHelp": "A variável da referência não está definida no servidor. Peça a quem administra o servidor para defini-la ou informe outra referência."
   },
-  "channels": { "website": "Dataset do site", "messaging": "Dataset de mensagens", "unknown": "Dataset não reconhecido" },
+  "channels": {
+    "website": "Dataset do site",
+    "messaging": "Dataset de mensagens",
+    "unknown": "Dataset não reconhecido"
+  },
   "history": {
     "title": "Histórico de entregas",
     "status": "Status",
@@ -137,22 +162,64 @@
     "recorded": "Registrado em",
     "attempts": "Tentativas",
     "notRecorded": "Não registrado",
-    "receipts": "Recibos",
     "http": "HTTP {{status}}",
     "code": "Código {{code}}",
     "retried": "Nova tentativa agendada.",
     "retryRefused": "Esta entrega não aceita nova tentativa (prazo encerrado ou estado alterado).",
     "previous": "Anterior",
     "next": "Próxima",
-    "page": "Página {{page}} de {{pages}}"
+    "page": "Página {{page}} de {{pages}}",
+    "event": "Evento",
+    "from": "De",
+    "to": "Até",
+    "clear": "Limpar filtros",
+    "filters": "Filtros",
+    "filtersCount": "Filtros ({{count}})",
+    "copy": "Copiar ID do evento",
+    "copied": "ID copiado.",
+    "copyFailed": "Não foi possível copiar o ID.",
+    "details": "Detalhes",
+    "seeAll": "Ver histórico completo",
+    "emptyFiltered": "Ajuste ou limpe os filtros para ver outras entregas.",
+    "receipts": "Recibos"
   },
-  "triggers": { "message_received": "Mensagem recebida", "message_sent": "Envio confirmado", "stage_entered": "Entrada em etapa" },
-  "frequencies": { "occurrence": "Por ocorrência", "contact": "Por contato", "acquisition": "Por aquisição" },
-  "ruleModes": { "test": "Somente observação", "production": "Produção" },
-  "deliveryModes": { "observation": "Observação", "production": "Produção", "test": "Teste manual" },
-  "operators": { "exact": "É igual a", "contains": "Contém", "starts_with": "Começa com" },
-  "origins": { "website": "Site", "ctwa": "Anúncio · Click to WhatsApp", "chat": "Chat · sem clique no site (site ou anúncio)" },
-  "messageTypes": { "text": "Texto", "image": "Imagem", "audio": "Áudio", "video": "Vídeo", "file": "Arquivo", "template": "Modelo" },
+  "triggers": {
+    "message_received": "Mensagem recebida",
+    "message_sent": "Envio confirmado",
+    "stage_entered": "Entrada em etapa"
+  },
+  "frequencies": {
+    "occurrence": "Por ocorrência",
+    "contact": "Por contato",
+    "acquisition": "Por aquisição"
+  },
+  "ruleModes": {
+    "test": "Somente observação",
+    "production": "Produção"
+  },
+  "deliveryModes": {
+    "observation": "Observação",
+    "production": "Produção",
+    "test": "Teste manual"
+  },
+  "operators": {
+    "exact": "É igual a",
+    "contains": "Contém",
+    "starts_with": "Começa com"
+  },
+  "origins": {
+    "website": "Site",
+    "ctwa": "Anúncio · Click to WhatsApp",
+    "chat": "Chat · sem clique no site (site ou anúncio)"
+  },
+  "messageTypes": {
+    "text": "Texto",
+    "image": "Imagem",
+    "audio": "Áudio",
+    "video": "Vídeo",
+    "file": "Arquivo",
+    "template": "Modelo"
+  },
   "statuses": {
     "pending": "Pendente",
     "sending": "Em envio",
