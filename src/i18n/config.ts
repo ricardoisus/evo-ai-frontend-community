@@ -1,5 +1,9 @@
 import leadAutomations from './locales/pt-BR/leadAutomations.json';
 import whatsappTracking from './locales/pt-BR/whatsappTracking.json';
+import itWhatsappTracking from './locales/it/whatsappTracking.json';
+import frWhatsappTracking from './locales/fr/whatsappTracking.json';
+import esWhatsappTracking from './locales/es/whatsappTracking.json';
+import enWhatsappTracking from './locales/en/whatsappTracking.json';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
@@ -514,7 +518,7 @@ const resources = {
   },
   en: {
     leadAutomations,
-    whatsappTracking,
+    whatsappTracking: enWhatsappTracking,
     auth: enAuth,
     changePassword: enChangePassword,
     mcpServers: enMcpServers,
@@ -576,7 +580,7 @@ const resources = {
   },
   es: {
     leadAutomations,
-    whatsappTracking,
+    whatsappTracking: esWhatsappTracking,
     auth: esAuth,
     changePassword: esChangePassword,
     mcpServers: esMcpServers,
@@ -638,7 +642,7 @@ const resources = {
   },
   fr: {
     leadAutomations,
-    whatsappTracking,
+    whatsappTracking: frWhatsappTracking,
     auth: frAuth,
     changePassword: frChangePassword,
     mcpServers: frMcpServers,
@@ -700,7 +704,7 @@ const resources = {
   },
   it: {
     leadAutomations,
-    whatsappTracking,
+    whatsappTracking: itWhatsappTracking,
     auth: itAuth,
     changePassword: itChangePassword,
     mcpServers: itMcpServers,

@@ -134,6 +134,8 @@ export const PER_FILE_ALLOWED: Record<string, Set<string>> = {
     'Notion Client Secret', 'Stripe Client ID', 'Stripe Client Secret',
     'PayPal Client ID', 'PayPal Client Secret',
   ]),
+  // Protocol status line and Meta's own product names, identical in pt-BR.
+  'whatsappTracking.json': new Set(['HTTP {{status}}', 'ID {{id}}', 'Pipeline']),
   'marketplace.json': new Set([
     'AI Assistant Agent', 'Customer Support Bot', 'Data Analysis Agent',
   ]),
