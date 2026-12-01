@@ -23,6 +23,8 @@ export interface Snapshot {
     analista: Mode;
     allowlist: string[];
     internal_numbers: string[];
+    new_contacts_since?: number;
+    notify_number?: string;
   };
   behavior: Record<string, unknown>;
   limits: Record<string, number>;
