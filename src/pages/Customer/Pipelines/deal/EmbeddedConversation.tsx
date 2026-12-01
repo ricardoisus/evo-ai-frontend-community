@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ExternalLink, Eye, EyeOff, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@evoapi/design-system';
+import { ConversationIA } from '@/components/agents/vetorial/ConversationIA';
 import MessageList from '@/components/chat/messages/MessageList';
 import ReplyPreview from '@/components/chat/messages/ReplyPreview';
 import ForwardDialog from '@/components/chat/messages/ForwardDialog';
@@ -191,6 +192,7 @@ export default function EmbeddedConversation({ conversationId, spyDefault, showO
           </button>
         )}
       </div>
+      <ConversationIA key={conversationId} id={conversationId} assignee={!!conversation?.assignee_id} editable={canSend} />
       <div className="deal-embedded-messages">
         {error ? (
           <div className="deal-detail-empty" role="alert">

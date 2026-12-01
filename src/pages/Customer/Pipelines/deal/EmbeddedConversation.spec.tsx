@@ -14,6 +14,11 @@ vi.mock('@/hooks/useLanguage', async () => {
   return { useLanguage: (namespace: string) => ({ t: namespace === 'chat' ? chatT : pipelinesT }) };
 });
 vi.mock('@/services/chat/chatService', () => ({ default: chat }));
+vi.mock('@/components/agents/vetorial/ConversationIA', () => ({
+  ConversationIA: ({ id, assignee, editable }: { id: string; assignee: boolean; editable: boolean }) => (
+    <div data-testid="ia-toggle">{`${id}:${assignee}:${editable}`}</div>
+  ),
+}));
 vi.mock('@/contexts/PermissionsContext', () => ({ usePermissions: () => ({ can: perms.can }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('@/components/chat/messages/ForwardDialog', () => ({
@@ -48,6 +53,11 @@ describe('EmbeddedConversation', () => {
     chat.getConversation.mockResolvedValue({ id: 'c1', can_reply: true });
     chat.getMessages.mockResolvedValue({ success: true, data: [{ id: 'm1', content: 'Olá!' }] });
     chat.markConversationAsRead.mockResolvedValue(undefined);
+  });
+
+  it('shows the AI switch for the conversation inside the funnel', async () => {
+    render(<EmbeddedConversation conversationId="c1" spyDefault />);
+    expect(await screen.findByTestId('ia-toggle')).toHaveTextContent('c1:false:');
   });
 
   it('marks as read on open when spy mode is off', async () => {
