@@ -128,6 +128,7 @@ export function AgentWorkspace({
   const [confirmed, setConfirmed] = useState(false);
   const [mode, setMode] = useState<Mode>('pilot');
   const [lists, setLists] = useState({ allowlist: '', internal_numbers: '' });
+  const [audience, setAudience] = useState({ newOnly: false, notify: '' });
   const intent = useRef<{ body: string; key: string } | undefined>(undefined);
   const load = useCallback(async () => {
     setError('');
@@ -140,6 +141,10 @@ export function AgentWorkspace({
       setLists({
         allowlist: p.published_revision.payload.activation.allowlist.join('\n'),
         internal_numbers: p.published_revision.payload.activation.internal_numbers.join('\n'),
+      });
+      setAudience({
+        newOnly: !!p.published_revision.payload.activation.new_contacts_since,
+        notify: p.published_revision.payload.activation.notify_number || '',
       });
     } catch (e) {
       setError(errorMessage(e));
@@ -190,7 +195,9 @@ export function AgentWorkspace({
     (mode !== profile.mode ||
       lists.allowlist !== profile.published_revision.payload.activation.allowlist.join('\n') ||
       lists.internal_numbers !==
-        profile.published_revision.payload.activation.internal_numbers.join('\n'));
+        profile.published_revision.payload.activation.internal_numbers.join('\n') ||
+      audience.newOnly !== !!profile.published_revision.payload.activation.new_contacts_since ||
+      audience.notify !== (profile.published_revision.payload.activation.notify_number || ''));
   useEffect(() => {
     if (!dirty && !activationDirty) return;
     const guard = (event: BeforeUnloadEvent) => {
@@ -276,6 +283,8 @@ export function AgentWorkspace({
           ? {
               allowlist: lists.allowlist.split(/[\s,]+/).filter(Boolean),
               internal_numbers: lists.internal_numbers.split(/[\s,]+/).filter(Boolean),
+              new_contacts_only: audience.newOnly,
+              notify_number: audience.notify.trim(),
             }
           : {}),
         ...(mode === 'all' ? { nonce: challenge?.nonce, phrase, confirm: confirmed } : {}),
@@ -312,6 +321,7 @@ export function AgentWorkspace({
       .filter(Boolean)
       .every(n => /^\+[1-9]\d{7,14}$/.test(n)),
   );
+  const notifyValid = !audience.notify.trim() || /^\+[1-9]\d{7,14}$/.test(audience.notify.trim());
   return (
     <main className="va-page">
       <Link to="/agents/list">← Agentes de IA</Link>
@@ -641,8 +651,8 @@ export function AgentWorkspace({
             <h2>Caixas vinculadas</h2>
             {profile.role === 'analista' && (
               <p>
-                Mesma caixa de Ricardo IA. O analista registra informações internas e não envia
-                mensagens.
+                Mesma caixa do agente de atendimento. O analista registra informações internas e não
+                envia mensagens.
               </p>
             )}
             {payload.binding.inbox_ids.map(box => (
@@ -690,7 +700,31 @@ export function AgentWorkspace({
                 />
               </label>
             </div>
-            {!listsValid && (
+            <label className="va-check">
+              <input
+                type="checkbox"
+                disabled={editingDisabled}
+                checked={audience.newOnly}
+                onChange={e => setAudience({ ...audience, newOnly: e.target.checked })}
+              />
+              Atender somente contatos novos
+            </label>
+            <p>
+              <small>
+                No modo Todos, quem já tinha conversa antes de a opção ser ligada fica de fora. A
+                lista de permissão continua atendida.
+              </small>
+            </p>
+            <label>
+              Número que recebe os avisos
+              <input
+                disabled={editingDisabled}
+                placeholder="+5547999990000"
+                value={audience.notify}
+                onChange={e => setAudience({ ...audience, notify: e.target.value })}
+              />
+            </label>
+            {(!listsValid || !notifyValid) && (
               <p className="va-error" role="alert">
                 Use o formato internacional, por exemplo +5511999990000.
               </p>
@@ -702,7 +736,11 @@ export function AgentWorkspace({
               imediatamente.
             </p>
             {editable && profile.can_manage && (
-              <Button variant="outline" disabled={busy || dirty || !listsValid} onClick={activate}>
+              <Button
+                variant="outline"
+                disabled={busy || dirty || !listsValid || !notifyValid}
+                onClick={activate}
+              >
                 Aplicar ativação
               </Button>
             )}

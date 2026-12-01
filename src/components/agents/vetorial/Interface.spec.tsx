@@ -289,3 +289,31 @@ it('retries failed test creation with the same intent', async () => {
   await waitFor(() => expect(service.write).toHaveBeenCalledTimes(2));
   expect(vi.mocked(service.write).mock.calls[0][4]).toBe(vi.mocked(service.write).mock.calls[1][4]);
 });
+
+describe('Audience and team alerts', () => {
+  it('applies new-contacts-only and the alert number with the activation', async () => {
+    workspace();
+    await screen.findByRole('heading', { name: 'Ricardo IA' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Caixas e ativação' }));
+    fireEvent.click(screen.getByLabelText('Atender somente contatos novos'));
+    fireEvent.change(screen.getByLabelText('Número que recebe os avisos'), {
+      target: { value: '+5547999990000' },
+    });
+    expect(screen.getByText('Alteração de ativação ainda não aplicada.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar ativação' }));
+    await waitFor(() => expect(service.write).toHaveBeenCalled());
+    expect(vi.mocked(service.write).mock.calls[0][2]).toMatchObject({
+      new_contacts_only: true,
+      notify_number: '+5547999990000',
+    });
+  });
+  it('blocks an alert number outside the international format', async () => {
+    workspace();
+    await screen.findByRole('heading', { name: 'Ricardo IA' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Caixas e ativação' }));
+    fireEvent.change(screen.getByLabelText('Número que recebe os avisos'), {
+      target: { value: '47 99999' },
+    });
+    expect(screen.getByRole('button', { name: 'Aplicar ativação' })).toBeDisabled();
+  });
+});
