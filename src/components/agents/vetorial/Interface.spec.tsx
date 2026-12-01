@@ -240,9 +240,13 @@ describe('Internal conversation controls', () => {
   });
   it('shows the internal pause reason and requires confirmation to clear an assignee', async () => {
     render(<ConversationIA id="c1" assignee editable />);
-    await screen.findByText('IA pausada · por pessoa');
-    expect(screen.getByText('Somente equipe · Motivo: Pausa manual')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Devolver à IA' }));
+    await screen.findByText('IA desativada nesta conversa');
+    expect(
+      screen.getByText('Somente equipe · Motivo: Desativada por uma pessoa'),
+    ).toBeInTheDocument();
+    const toggle = screen.getByRole('switch', { name: 'Atendimento por IA' });
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(toggle);
     await screen.findByRole('dialog');
     expect(service.controlIA).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Remover responsável e devolver' }));
@@ -264,10 +268,36 @@ describe('Internal conversation controls', () => {
       health: 'healthy',
     });
     render(<ConversationIA id="c1" assignee={false} editable />);
-    await screen.findByText('IA desligada');
-    expect(screen.getByRole('button', { name: 'Pausar IA' })).toBeDisabled();
-    expect(screen.getByText('IA desligada')).toHaveAttribute('data-state', 'inactive');
-    expect(screen.getByRole('button', { name: 'Devolver à IA' })).toBeDisabled();
+    await screen.findByText('IA desligada para todos');
+    expect(screen.getByRole('switch', { name: 'Atendimento por IA' })).toBeDisabled();
+    expect(screen.getByText('IA desligada para todos')).toHaveAttribute('data-state', 'inactive');
+  });
+  it('turns the agent on and off with one switch', async () => {
+    vi.mocked(service.conversationIA).mockResolvedValue({
+      version: 9,
+      paused: true,
+      reason: 'humano',
+      eligible: true,
+      mode: 'all',
+      health: 'healthy',
+    });
+    render(<ConversationIA id="c1" assignee={false} editable />);
+    await screen.findByText('Somente equipe · Motivo: Alguém da equipe escreveu');
+    fireEvent.click(screen.getByRole('switch', { name: 'Atendimento por IA' }));
+    await waitFor(() => expect(service.controlIA).toHaveBeenCalledWith('c1', 'resume', 9, false));
+    cleanup();
+    vi.mocked(service.conversationIA).mockResolvedValue({
+      version: 10,
+      paused: false,
+      reason: null,
+      eligible: true,
+      mode: 'all',
+      health: 'healthy',
+    });
+    render(<ConversationIA id="c1" assignee={false} editable />);
+    await screen.findByText('IA atendendo');
+    fireEvent.click(screen.getByRole('switch', { name: 'Atendimento por IA' }));
+    await waitFor(() => expect(service.controlIA).toHaveBeenCalledWith('c1', 'pause', 10, false));
   });
 });
 
@@ -295,7 +325,7 @@ describe('Audience and team alerts', () => {
     workspace();
     await screen.findByRole('heading', { name: 'Ricardo IA' });
     fireEvent.click(screen.getByRole('tab', { name: 'Caixas e ativação' }));
-    fireEvent.click(screen.getByLabelText('Atender somente contatos novos'));
+    fireEvent.click(screen.getByLabelText('Atender somente contatos novos e quem está no funil'));
     fireEvent.change(screen.getByLabelText('Número que recebe os avisos'), {
       target: { value: '+5547999990000' },
     });

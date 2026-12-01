@@ -707,12 +707,13 @@ export function AgentWorkspace({
                 checked={audience.newOnly}
                 onChange={e => setAudience({ ...audience, newOnly: e.target.checked })}
               />
-              Atender somente contatos novos
+              Atender somente contatos novos e quem está no funil
             </label>
             <p>
               <small>
-                No modo Todos, quem já tinha conversa antes de a opção ser ligada fica de fora. A
-                lista de permissão continua atendida.
+                No modo Todos, quem já tinha conversa antes de a opção ser ligada fica de fora, a
+                não ser que tenha cartão no funil. A lista de permissão continua atendida. A IA só
+                responde, não puxa conversa.
               </small>
             </p>
             <label>
