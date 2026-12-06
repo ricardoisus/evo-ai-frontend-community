@@ -3,8 +3,9 @@ export interface CustomerDashboardParams {
   team_id?: string;
   inbox_id?: string;
   user_id?: string;
-  since?: number;
-  until?: number;
+  // Datas locais (YYYY-MM-DD, fuso America/Sao_Paulo) ou unix; o backend delimita os dias em São Paulo.
+  since?: number | string;
+  until?: number | string;
 }
 
 export interface CustomerDashboardPeriod {
@@ -83,8 +84,8 @@ export interface CustomerDashboardAiAgent {
 }
 
 export interface CustomerDashboardTrends {
-  conversations_daily: Array<{ name: string; value: number }>;
-  response_time_daily: Array<{ name: string; value: number }>;
+  conversations_daily: Array<{ name: string; date?: string; value: number }>;
+  response_time_daily: Array<{ name: string; date?: string; value: number | null }>;
   operation_heatmap: {
     timezone: string;
     days: Array<{ day_index: number; day_label: string; date: string; weekday_index: number; weekday_label: string }>;
@@ -131,6 +132,7 @@ export interface FunnelPeriodKpis {
   open_value: number;
   open_deals: number;
 }
+export type FunnelPreviousPeriodKpis = Omit<FunnelPeriodKpis, 'open_value' | 'open_deals'>;
 export interface FunnelStageRow {
   id: string;
   name: string;
@@ -146,7 +148,8 @@ export interface CustomerDashboardFunnel {
   yesterday: FunnelDaySummary;
   daily: FunnelDailyRow[];
   period: FunnelPeriodKpis;
-  previous_period: FunnelPeriodKpis;
+  previous_period: FunnelPreviousPeriodKpis;
+  stages_pipeline?: { id: string; name: string } | null;
   stages: FunnelStageRow[];
   owners: FunnelOwnerRow[];
   needs_follow_up: number;
@@ -172,4 +175,51 @@ export interface CustomerDashboardResponse {
   ai_agents: CustomerDashboardAiAgent[];
   trends: CustomerDashboardTrends;
   capabilities: CustomerDashboardCapabilities;
+}
+
+export interface StageFlowParams {
+  pipeline_id?: string;
+  team_id?: string;
+  inbox_id?: string;
+  user_id?: string;
+  since?: string;
+  until?: string;
+}
+
+export interface StageFlowStageRow {
+  id: string;
+  name: string;
+  color: string | null;
+  stage_type: string;
+  position: number;
+  /** Negócios que entraram na etapa em cada dia de `days` (mesmo índice). */
+  daily: number[];
+  total: number;
+  previous_total: number;
+  /** Negócios abertos na etapa agora. */
+  current: number;
+}
+
+export interface StageFlowResponse {
+  pipeline: { id: string; name: string } | null;
+  timezone: string;
+  period: { since: number; until: number; days: number } | null;
+  days: string[];
+  stages: StageFlowStageRow[];
+  day_totals: number[];
+  total: number;
+  previous_total: number;
+  max_cell: number;
+}
+
+export interface StageFlowItem {
+  id: string;
+  title: string;
+  moved_at: string;
+  movement_type: string;
+  from_stage: string | null;
+  current_stage: string | null;
+  deal_status: string;
+  owner: string | null;
+  conversation_id: string | null;
 }

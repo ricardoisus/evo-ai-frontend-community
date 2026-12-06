@@ -12,6 +12,7 @@ import { customerDashboardService } from '@/services/dashboard/customerDashboard
 import type { CustomerDashboardParams, CustomerDashboardResponse } from '@/types/analytics/dashboard';
 import DashboardFiltersDialog from './components/DashboardFiltersDialog';
 import DashboardFunnelSection from './components/DashboardFunnelSection';
+import StageFlowSection from './components/StageFlowSection';
 import DashboardMetricsSection from './components/DashboardMetricsSection';
 import DashboardTrendsSection from './components/DashboardTrendsSection';
 import DashboardPerformanceSection from './components/DashboardPerformanceSection';
@@ -42,14 +43,6 @@ const getDefaultFilterState = (): DashboardFilterState => {
   };
 };
 
-const parseDateToUnix = (value: string, endOfDay: boolean) => {
-  if (!value) return undefined;
-  const datetime = endOfDay ? `${value}T23:59:59` : `${value}T00:00:00`;
-  const timestamp = new Date(datetime).getTime();
-  if (Number.isNaN(timestamp)) return undefined;
-  return Math.floor(timestamp / 1000);
-};
-
 const normalizeDateRange = (filters: DashboardFilterState): DashboardFilterState => {
   if (!filters.since || !filters.until) return filters;
   if (filters.since <= filters.until) return filters;
@@ -69,11 +62,9 @@ const buildDashboardParams = (filters: DashboardFilterState): CustomerDashboardP
   if (filters.inboxId && filters.inboxId !== ALL_FILTER_VALUE) params.inbox_id = filters.inboxId;
   if (filters.userId && filters.userId !== ALL_FILTER_VALUE) params.user_id = filters.userId;
 
-  const since = parseDateToUnix(filters.since, false);
-  const until = parseDateToUnix(filters.until, true);
-
-  if (since) params.since = since;
-  if (until) params.until = until;
+  // Datas locais (YYYY-MM-DD): o backend delimita os dias no fuso de São Paulo, independente do navegador.
+  if (filters.since) params.since = filters.since;
+  if (filters.until) params.until = filters.until;
 
   return params;
 };
@@ -291,6 +282,14 @@ const CustomerDashboardPage = () => {
       </div>
 
       {data.funnel && <DashboardFunnelSection funnel={data.funnel} />}
+
+      <StageFlowSection
+        pipelines={pipelines}
+        initialPipelineId={appliedFilters.pipelineId !== ALL_FILTER_VALUE ? appliedFilters.pipelineId : data.funnel?.stages_pipeline?.id}
+        teamId={appliedFilters.teamId !== ALL_FILTER_VALUE ? appliedFilters.teamId : undefined}
+        inboxId={appliedFilters.inboxId !== ALL_FILTER_VALUE ? appliedFilters.inboxId : undefined}
+        userId={appliedFilters.userId !== ALL_FILTER_VALUE ? appliedFilters.userId : undefined}
+      />
 
       <div data-tour="dashboard-metrics">
         <DashboardMetricsSection data={data} t={t} />
