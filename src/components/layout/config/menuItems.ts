@@ -195,6 +195,7 @@ export const getCustomerMenuItems = (t: (key: string) => string, flowConfigured 
     subItems: [
       { name: t('menu.settings.whatsappTracking'), href: '/settings/whatsapp-tracking', icon: Workflow, resource: 'automation_rules', action: 'read', requiredRoleKeys: ['super_admin', 'account_owner', 'administrator', 'admin'] },
       { name: t('menu.settings.leadAutomations'), href: '/settings/lead-automations', icon: Workflow, resource: 'automation_rules', action: 'read', requiredRoleKeys: ['super_admin', 'account_owner', 'administrator', 'admin'] },
+      { name: 'Boas-vindas da CRA', href: '/settings/cra-qualification', icon: Workflow, resource: 'automation_rules', action: 'read', requiredRoleKeys: ['super_admin', 'account_owner', 'administrator', 'admin'] },
       {
         name: t('menu.settings.account'),
         href: '/settings/account',

@@ -50,6 +50,28 @@ export default function ConversationsTab({ deal, pipelineId, replaceDeal, reload
     }
   };
 
+  if (conversations.length === 0) {
+    return (
+      <div className="deal-conversations-empty">
+        <span className="deal-empty-icon" aria-hidden="true"><MessageSquare className="h-6 w-6" /></span>
+        <h2>Nenhuma conversa neste negócio</h2>
+        <p>Inicie uma conversa pelo WhatsApp com o contato ou associe uma conversa que já existe.</p>
+        <div className="deal-conversations-empty-actions">
+          <DealConversationButton dealId={deal.id} summary={deal.conversation_summary} variant="header" canConfigure={canConfigureNumbers} onConfigureNumbers={onConfigureNumbers} onOpenConversation={id => { setSelectedId(id); void reload(); }} />
+        </div>
+        {available.length > 0 && (
+          <div className="deal-associate">
+            <select aria-label="Selecionar conversa" value={pick} onChange={event => setPick(event.target.value)}>
+              <option value="">Associar uma conversa existente…</option>
+              {available.map(item => <option key={item.id} value={item.id}>#{item.display_id} · {item.contact?.name || 'Sem contato'}</option>)}
+            </select>
+            <Button size="sm" variant="outline" onClick={() => void associate()} disabled={!pick}><Plus className="mr-1 h-4 w-4" />Associar</Button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="deal-conversations">
       <section className="deal-conversations-list" aria-label="Sessões de conversa">
@@ -82,7 +104,6 @@ export default function ConversationsTab({ deal, pipelineId, replaceDeal, reload
             );
           })}
         </ul>
-        {conversations.length === 0 && <p className="deal-empty-note">Nenhuma conversa associada.</p>}
       </section>
       <section className="deal-conversation-panel" aria-label={t('dealConversation.panelLabel')} data-slot="deal-conversation-panel">
         {selected ? (
