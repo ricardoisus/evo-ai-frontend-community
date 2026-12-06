@@ -2,7 +2,7 @@ import { BarChart3, Layers, TrendingUp } from 'lucide-react';
 import { Badge, Card, CardContent, CardHeader, CardTitle } from '@evoapi/design-system';
 import { AreaChartCard, BarChartCard, DonutChartCard } from '@/components/charts';
 import type { CustomerDashboardResponse } from '@/types/analytics/dashboard';
-import { formatCurrency } from './dashboardUtils';
+import { formatCurrency, formatSeconds } from './dashboardUtils';
 import { useTranslation } from '@/hooks/useTranslation';
 import { TooltipInfo } from '@/components/base/TooltipInfo';
 
@@ -19,9 +19,9 @@ const DashboardTrendsSection = ({ data, t, channelShareData }: DashboardTrendsSe
     return value === key ? fallback : value;
   };
 
-  const hasResultsData = data.trends.response_time_daily.length > 0;
+  const hasResultsData = data.trends.response_time_daily.some(row => row.value !== null);
   const responseTimeCardDescription = hasResultsData
-    ? tx('dashboard.charts.sessionDescription', 'Média diária das sessões por dia')
+    ? tx('dashboard.charts.sessionDescription', 'Média diária do tempo até a 1ª resposta; dias sem resposta ficam vazios')
     : tx('dashboard.charts.emptyState', 'Sem dados no período selecionado');
 
   const topChannel = data.channels[0];
@@ -44,9 +44,9 @@ const DashboardTrendsSection = ({ data, t, channelShareData }: DashboardTrendsSe
             description={t('dashboard.charts.visitorsDescription') || 'Tendência diária de conversas no período'}
             data={data.trends.conversations_daily}
             icon={TrendingUp}
-            color="#22c55e"
-            gradientFrom="#22c55e"
-            gradientTo="#10b981"
+            color="#257de0"
+            gradientFrom="#257de0"
+            gradientTo="#257de0"
             valueFormatter={value => value.toFixed(0)}
             tooltip={{ title: tTours('dashboard.step9.title'), content: tTours('dashboard.step9.content') }}
           />
@@ -56,13 +56,13 @@ const DashboardTrendsSection = ({ data, t, channelShareData }: DashboardTrendsSe
           <BarChartCard
             title={t('dashboard.charts.sessionDuration') || 'Tempo de 1ª resposta por dia'}
             description={responseTimeCardDescription}
-            data={data.trends.response_time_daily}
+            data={data.trends.response_time_daily.map(row => ({ name: row.name, value: row.value ?? 0 }))}
             icon={BarChart3}
-            color="#3b82f6"
-            gradientFrom="#3b82f6"
-            gradientTo="#8b5cf6"
-            valueFormatter={value => `${Math.round(value)}s`}
-            highlightMax
+            color="#257de0"
+            gradientFrom="#257de0"
+            gradientTo="#257de0"
+            valueFormatter={formatSeconds}
+            highlightMax={false}
             tooltip={{ title: tTours('dashboard.step10.title'), content: tTours('dashboard.step10.content') }}
           />
         </div>

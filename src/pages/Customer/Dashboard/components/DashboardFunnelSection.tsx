@@ -2,6 +2,7 @@ import { AlarmClock, ArrowDownRight, ArrowUpRight, CalendarDays, Minus, Trophy, 
 import { Card, CardContent, CardHeader, CardTitle } from '@evoapi/design-system';
 import type { CustomerDashboardFunnel, FunnelDaySummary } from '@/types/analytics/dashboard';
 import { formatCurrency } from './dashboardUtils';
+import DailyLeadsChart from './DailyLeadsChart';
 
 const weekday = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
 
@@ -54,7 +55,6 @@ function Kpi({ title, value, children, icon: Icon, accent }: { title: string; va
 export default function DashboardFunnelSection({ funnel }: { funnel: CustomerDashboardFunnel }) {
   const { period, previous_period: prev } = funnel;
   const maxEntered = Math.max(1, ...funnel.stages.map(stage => stage.entered));
-  const maxDaily = Math.max(1, ...funnel.daily.map(row => row.total));
 
   return (
     <section className="space-y-4" data-testid="dashboard-funnel">
@@ -82,29 +82,10 @@ export default function DashboardFunnelSection({ funnel }: { funnel: CustomerDas
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-base">Leads por dia (últimos 14 dias)</CardTitle></CardHeader>
-          <CardContent>
-            <table className="w-full text-sm">
-              <thead><tr className="text-left text-muted-foreground"><th className="py-1 font-medium">Dia</th><th className="font-medium">Origem</th><th className="text-right font-medium">Leads</th></tr></thead>
-              <tbody>
-                {funnel.daily.map(row => (
-                  <tr key={row.date} className="border-t border-border">
-                    <td className="py-1.5 whitespace-nowrap capitalize">{weekday(row.date)}</td>
-                    <td className="pr-3">
-                      <div className="h-2 rounded-full bg-muted overflow-hidden" aria-hidden="true"><div className="h-full bg-primary/70" style={{ width: `${(row.total / maxDaily) * 100}%` }} /></div>
-                      {row.by_source.length > 0 && <span className="text-xs text-muted-foreground">{row.by_source.map(source => `${source.name} ${source.count}`).join(' · ')}</span>}
-                    </td>
-                    <td className="text-right font-semibold">{row.total}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </CardContent>
-        </Card>
+        <DailyLeadsChart daily={funnel.daily} />
 
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-base">Funil por etapa</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-base">Funil por etapa{funnel.stages_pipeline ? ` — ${funnel.stages_pipeline.name}` : ''}</CardTitle></CardHeader>
           <CardContent className="space-y-2">
             {funnel.stages.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma etapa configurada.</p>}
             {funnel.stages.map(stage => (
