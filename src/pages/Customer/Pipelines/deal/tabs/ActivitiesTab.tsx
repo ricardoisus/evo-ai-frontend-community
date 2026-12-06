@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, CheckCircle2, ChevronLeft, ChevronRight, Clock, Loader2, MessageSquare, Plus } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Check, CheckCircle2, CircleDashed, Clock, Loader2, MessageSquare, Plus } from 'lucide-react';
 import { Button, Input } from '@evoapi/design-system';
 import { toast } from 'sonner';
 import { pipelineTasksService } from '@/services/pipelines/pipelineTasksService';
 import type { PipelineTask } from '@/types/analytics';
-import { getContactAvatarStyle, getContactInitials } from '@/utils/chat/avatarHelpers';
 import type { DealTabProps } from '../dealContext';
 import { dayKey, formatDateTime, formatDay } from '../dealFormat';
-import { HeaderAvatar } from '../HeaderAvatar';
+import StageJourney from '../StageJourney';
+import { buildStageVisits, formatDueIn, formatSpan, plannedActivities, stageState, tasksOfStage, type JourneyState } from '../journeyModel';
 
 const TASK_TYPES: Array<{ value: PipelineTask['task_type']; label: string }> = [
   { value: 'follow_up', label: 'Follow-up' },
@@ -17,6 +17,8 @@ const TASK_TYPES: Array<{ value: PipelineTask['task_type']; label: string }> = [
   { value: 'note', label: 'Nota' },
   { value: 'other', label: 'Outra' },
 ];
+const cap = (text: string) => text.charAt(0).toLocaleUpperCase('pt-BR') + text.slice(1);
+const typeLabel = (type: string) => TASK_TYPES.find(option => option.value === type)?.label || type;
 
 const STATUS_LABEL: Record<PipelineTask['status'], string> = {
   pending: 'Aguardando',
@@ -25,58 +27,15 @@ const STATUS_LABEL: Record<PipelineTask['status'], string> = {
   overdue: 'Com atraso',
 };
 
-function Stepper({ stages, current, ownerName, ownerAvatar, onSelect, disabled }: { stages: Array<{ id: string; name: string }>; current: number; ownerName?: string; ownerAvatar?: string; onSelect?: (stageId: string) => void; disabled?: boolean }) {
-  const ref = useRef<HTMLOListElement>(null);
-  useEffect(() => {
-    // Centraliza a etapa atual rolando só a lista (scrollIntoView também rolaria o quadro sob o modal).
-    const list = ref.current;
-    const node = list?.querySelector<HTMLElement>('[aria-current="step"]');
-    if (list && node) {
-      const listBox = list.getBoundingClientRect();
-      const nodeBox = node.getBoundingClientRect();
-      list.scrollLeft = Math.max(0, list.scrollLeft + (nodeBox.left + nodeBox.width / 2) - (listBox.left + listBox.width / 2));
-    }
-  }, [current]);
-  const scroll = (delta: number) => ref.current?.scrollBy?.({ left: delta, behavior: 'smooth' });
-  return (
-    <div className="deal-stepper-wrap">
-      <ol ref={ref} className="deal-stepper" aria-label="Etapas do pipeline">
-        {stages.map((stage, index) => {
-          const state = index < current ? 'done' : index === current ? 'current' : 'todo';
-          return (
-            <li key={stage.id} className={`deal-step is-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
-              <button
-                type="button"
-                className="deal-step-button"
-                disabled={disabled || state === 'current'}
-                aria-label={state === 'current' ? `Etapa atual: ${stage.name}` : `Mover para ${stage.name}`}
-                title={state === 'current' ? 'Etapa atual' : `Mover para ${stage.name}`}
-                onClick={() => onSelect?.(stage.id)}
-              >
-                <span className="deal-step-dot" aria-hidden="true">{state === 'done' ? <Check className="h-4 w-4" /> : index + 1}</span>
-                <span className="deal-step-name">{stage.name}</span>
-              </button>
-              {state === 'current' && (
-                ownerAvatar ? <img className="deal-step-owner" src={ownerAvatar} alt="" /> : <span className="deal-step-owner" style={getContactAvatarStyle(ownerName)} aria-hidden="true">{getContactInitials(ownerName) || '·'}</span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-      {stages.length > 5 && (
-        <div className="deal-stepper-nav">
-          <button type="button" aria-label="Etapas anteriores" onClick={() => scroll(-260)}><ChevronLeft className="h-4 w-4" /></button>
-          <button type="button" aria-label="Próximas etapas" onClick={() => scroll(260)}><ChevronRight className="h-4 w-4" /></button>
-        </div>
-      )}
-    </div>
-  );
-}
+const STATE_TITLE: Record<JourneyState, string> = { current: 'Etapa atual', done: 'Etapa já percorrida', todo: 'Etapa prevista' };
+const SOURCE_LABEL: Record<string, string> = { manual: 'manualmente', automated: 'por automação', system: 'pelo sistema', cross_pipeline: 'de outro pipeline' };
 
-export default function ActivitiesTab({ deal, pipeline, pipelineId, setTab, primary, patchDeal }: DealTabProps) {
+export default function ActivitiesTab({ deal, pipeline, pipelineId, setTab, patchDeal }: DealTabProps) {
   const [tasks, setTasks] = useState<PipelineTask[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [viewStageId, setViewStageId] = useState<string | null>(null);
+  const [moving, setMoving] = useState(false);
   const [creating, setCreating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [title, setTitle] = useState('');
@@ -98,23 +57,62 @@ export default function ActivitiesTab({ deal, pipeline, pipelineId, setTab, prim
     void fetchTasks();
   }, [fetchTasks]);
 
-  const stages = pipeline?.stages || [];
-  const stageId = deal.pipeline_stage_id || deal.stage_id;
-  const currentIndex = Math.max(0, stages.findIndex(stage => stage.id === stageId));
+  const stages = useMemo(() => pipeline?.stages || [], [pipeline?.stages]);
+  const currentId = deal.pipeline_stage_id || deal.stage_id || '';
+  const currentIndex = Math.max(0, stages.findIndex(stage => stage.id === currentId));
   const owner = deal.owner as { name?: string; avatar_url?: string } | null | undefined;
+  const isOpen = (deal.deal_status ?? 'open') === 'open';
+
+  // A etapa em vista volta à atual quando o negócio muda de etapa (por aqui, pelo seletor ou pelo kanban)
+  useEffect(() => {
+    setViewStageId(null);
+    setSelectedId(null);
+  }, [currentId]);
+
+  const viewId = viewStageId && stages.some(stage => stage.id === viewStageId) ? viewStageId : currentId;
+  const viewStage = stages.find(stage => stage.id === viewId);
+  const viewIndex = stages.findIndex(stage => stage.id === viewId);
+
+  const visits = useMemo(() => buildStageVisits(deal, currentId), [deal, currentId]);
+  const visitedIds = useMemo(() => new Set(visits.map(visit => visit.stageId)), [visits]);
+  const states = useMemo(() => Object.fromEntries(stages.map((stage, index) => [stage.id, stageState(index, currentIndex, visitedIds, stage.id)])) as Record<string, JourneyState>, [stages, currentIndex, visitedIds]);
+  const viewState: JourneyState = states[viewId] ?? 'current';
+  const lastVisit = [...visits].reverse().find(visit => visit.stageId === viewId) ?? null;
+
+  const stageTasks = useMemo(() => tasksOfStage(tasks || [], viewId, currentId, stages.map(stage => stage.id)), [tasks, viewId, currentId, stages]);
+  const planned = viewState === 'todo' ? plannedActivities(viewStage) : [];
 
   const groups = useMemo(() => {
     const map = new Map<string, PipelineTask[]>();
-    [...(tasks || [])]
+    [...stageTasks]
       .sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'))
       .forEach(task => {
         const key = task.due_date ? dayKey(task.due_date) : 'sem-data';
         map.set(key, [...(map.get(key) || []), task]);
       });
     return [...map.entries()];
-  }, [tasks]);
+  }, [stageTasks]);
 
-  const selected = tasks?.find(task => task.id === selectedId) ?? null;
+  const selected = stageTasks.find(task => task.id === selectedId) ?? null;
+  const doneCount = stageTasks.filter(task => task.status === 'completed').length;
+
+  const selectStage = (stageId: string) => {
+    setViewStageId(stageId === currentId ? null : stageId);
+    setSelectedId(null);
+    setCreating(false);
+  };
+
+  const moveHere = async (stageId: string) => {
+    const previous = currentId;
+    const name = stages.find(stage => stage.id === stageId)?.name ?? 'a nova etapa';
+    setMoving(true);
+    const ok = await patchDeal({ pipeline_stage_id: stageId }, { pipeline_stage_id: stageId, stage_id: stageId });
+    setMoving(false);
+    if (!ok) return;
+    toast.success(`Negócio movido para ${name}.`, {
+      action: { label: 'Desfazer', onClick: () => void patchDeal({ pipeline_stage_id: previous }, { pipeline_stage_id: previous, stage_id: previous }) },
+    });
+  };
 
   const create = async () => {
     if (!title.trim()) return;
@@ -150,104 +148,158 @@ export default function ActivitiesTab({ deal, pipeline, pipelineId, setTab, prim
     }
   };
 
+  const chipOf = (task: PipelineTask) => (task.status === 'completed' ? 'ok' : task.overdue ? 'danger' : 'wait');
+  const chipText = (task: PipelineTask) => (task.overdue && task.status !== 'completed' ? 'Com atraso' : STATUS_LABEL[task.status] || task.status);
+
   return (
     <div className="deal-activities">
-      {stages.length > 0 && <Stepper
-        stages={stages}
-        current={currentIndex}
-        ownerName={owner?.name}
-        ownerAvatar={owner?.avatar_url}
-        disabled={(deal.deal_status ?? 'open') !== 'open'}
-        onSelect={async stage => {
-          const ok = await patchDeal({ pipeline_stage_id: stage }, { pipeline_stage_id: stage, stage_id: stage });
-          if (ok) toast.success(`Movido para ${stages.find(item => item.id === stage)?.name ?? 'a nova etapa'}.`);
-        }}
-      />}
+      {stages.length > 0 && (
+        <StageJourney
+          stages={stages}
+          currentId={currentId}
+          selectedId={viewId}
+          states={states}
+          ownerName={owner?.name}
+          ownerAvatar={owner?.avatar_url}
+          canMove={isOpen}
+          moving={moving}
+          onSelect={selectStage}
+          onMove={stageId => void moveHere(stageId)}
+        />
+      )}
       <div className="deal-activities-split">
-        <section className="deal-activities-list" aria-label="Próximas atividades">
+        <section className="deal-activities-list" aria-label={viewState === 'current' ? 'Próximas atividades' : `Atividades de ${viewStage?.name ?? 'etapa'}`}>
           <header>
-            <h2>Próximas atividades</h2>
-            <Button size="sm" variant="ghost" onClick={() => setCreating(open => !open)} aria-expanded={creating}>
-              <Plus className="mr-1 h-4 w-4" />Nova atividade
-            </Button>
-          </header>
-          {creating && (
-            <form className="deal-activity-form" onSubmit={event => { event.preventDefault(); void create(); }}>
-              <Input aria-label="Título da atividade" placeholder="O que precisa ser feito?" value={title} onChange={event => setTitle(event.target.value)} autoFocus />
-              <div>
-                <select aria-label="Tipo da atividade" value={type} onChange={event => setType(event.target.value as PipelineTask['task_type'])}>
-                  {TASK_TYPES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </select>
-                <input aria-label="Data e hora" type="datetime-local" value={due} onChange={event => setDue(event.target.value)} />
-              </div>
-              <div className="deal-activity-form-actions">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setCreating(false)}>Cancelar</Button>
-                <Button type="submit" size="sm" disabled={!title.trim() || saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Criar'}</Button>
-              </div>
-            </form>
-          )}
-          {tasks === null ? (
-            <div className="deal-tab-skeleton" role="status" aria-label="Carregando atividades"><span /><span /></div>
-          ) : groups.length ? (
-            groups.map(([key, items]) => (
-              <div key={key} className="deal-activity-day">
-                <h3>{key === 'sem-data' ? 'Sem data' : formatDay(new Date(`${key}T12:00:00`))}<span>{items.length} {items.length === 1 ? 'atividade' : 'atividades'}</span></h3>
-                <ul>
-                  {items.map(task => {
-                    const done = task.status === 'completed';
-                    return (
-                      <li key={task.id}>
-                        <button type="button" className={`deal-activity-item${selectedId === task.id ? ' is-selected' : ''}`} aria-pressed={selectedId === task.id} onClick={() => setSelectedId(task.id)}>
-                          <span className={`deal-activity-title${done ? ' is-done' : ''}`}>{task.title}</span>
-                          <span className="deal-activity-meta">
-                            <Clock className="h-3 w-3" aria-hidden="true" />{task.due_date ? new Date(task.due_date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—'}
-                            <em className={`deal-chip is-${task.overdue && !done ? 'danger' : done ? 'ok' : 'wait'}`}>{task.overdue && !done ? 'Com atraso' : STATUS_LABEL[task.status] || task.status}</em>
-                          </span>
-                        </button>
-                        {!done && <button type="button" className="deal-activity-check" aria-label={`Concluir ${task.title}`} onClick={() => void complete(task)}><Check className="h-4 w-4" /></button>}
-                        {done && <CheckCircle2 className="deal-activity-done h-4 w-4" aria-label="Concluída" />}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))
-          ) : (
-            <p className="deal-empty-note">{failed ? 'Não foi possível carregar as atividades.' : 'Nenhuma atividade cadastrada.'}</p>
-          )}
-          {deal.scheduled_actions?.length > 0 && (
-            <div className="deal-activity-day">
-              <h3>Ações agendadas<span>{deal.scheduled_actions.length}</span></h3>
-              <ul>
-                {deal.scheduled_actions.map((action, index) => (
-                  <li key={String(action.id || index)}>
-                    <div className="deal-activity-item is-static">
-                      <span className="deal-activity-title">{String(action.action_type || 'Ação')}</span>
-                      <span className="deal-activity-meta"><Clock className="h-3 w-3" aria-hidden="true" />{formatDateTime(action.scheduled_for as string)}</span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+            <div>
+              <h2>{viewState === 'current' ? 'Próximas atividades' : viewStage?.name ?? 'Atividades'}</h2>
+              {viewState !== 'current' && <p>{STATE_TITLE[viewState]}</p>}
             </div>
+            {stageTasks.length > 0 && <span className="deal-progress" aria-label={`${doneCount} de ${stageTasks.length} ${stageTasks.length === 1 ? 'concluída' : 'concluídas'}`}>{doneCount}/{stageTasks.length}</span>}
+          </header>
+          <div className="deal-activities-scroll">
+            {tasks === null ? (
+              <div className="deal-tab-skeleton" role="status" aria-label="Carregando atividades"><span /><span /></div>
+            ) : (
+              <>
+                {groups.map(([key, items]) => (
+                  <div key={key} className="deal-activity-day">
+                    <h3>{key === 'sem-data' ? 'Sem data' : cap(formatDay(new Date(`${key}T12:00:00`)))}<span>{items.length} {items.length === 1 ? 'atividade' : 'atividades'}</span></h3>
+                    <ul>
+                      {items.map(task => {
+                        const done = task.status === 'completed';
+                        return (
+                          <li key={task.id} className={selectedId === task.id ? 'is-selected' : ''}>
+                            <button type="button" className="deal-activity-item" aria-pressed={selectedId === task.id} onClick={() => setSelectedId(task.id)}>
+                              <span className={`deal-activity-title${done ? ' is-done' : ''}`}>{task.title}</span>
+                              <span className="deal-activity-meta">
+                                <Clock className="h-3 w-3" aria-hidden="true" />{task.due_date ? new Date(task.due_date).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—'}
+                                <em className={`deal-chip is-${chipOf(task)}`}>{chipText(task)}</em>
+                              </span>
+                            </button>
+                            {done
+                              ? <CheckCircle2 className="deal-activity-done" aria-label="Concluída" />
+                              : <button type="button" className="deal-activity-check" aria-label={`Concluir ${task.title}`} onClick={() => void complete(task)}><Check className="h-3.5 w-3.5" /></button>}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
+                {planned.length > 0 && (
+                  <div className="deal-activity-day is-planned">
+                    <h3>Previstas para esta etapa<span>{planned.length}</span></h3>
+                    <ul>
+                      {planned.map((activity, index) => (
+                        <li key={`${activity.title}-${index}`}>
+                          <div className="deal-activity-item is-planned">
+                            <span className="deal-activity-title"><CircleDashed className="h-3.5 w-3.5" aria-hidden="true" />{activity.title}</span>
+                            <span className="deal-activity-meta">{typeLabel(activity.task_type)} · {formatDueIn(activity.due_in_hours)}<em className="deal-chip">Prevista</em></span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="deal-planned-note">São criadas automaticamente quando o negócio chega a esta etapa.</p>
+                  </div>
+                )}
+                {groups.length === 0 && planned.length === 0 && (
+                  <p className="deal-empty-note">
+                    {failed ? 'Não foi possível carregar as atividades.' : viewState === 'current' ? 'Nenhuma atividade cadastrada para esta etapa.' : viewState === 'done' ? 'Nenhuma atividade foi registrada nesta etapa.' : 'Esta etapa não tem atividades previstas.'}
+                  </p>
+                )}
+                {viewState === 'current' && deal.scheduled_actions?.length > 0 && (
+                  <div className="deal-activity-day">
+                    <h3>Ações agendadas<span>{deal.scheduled_actions.length}</span></h3>
+                    <ul>
+                      {deal.scheduled_actions.map((action, index) => (
+                        <li key={String(action.id || index)}>
+                          <div className="deal-activity-item is-static">
+                            <span className="deal-activity-title">{String(action.action_type || 'Ação')}</span>
+                            <span className="deal-activity-meta"><Clock className="h-3 w-3" aria-hidden="true" />{formatDateTime(action.scheduled_for as string)}</span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+          {viewState === 'current' && (
+            <footer className="deal-activities-new">
+              {creating && (
+                <form className="deal-activity-form" onSubmit={event => { event.preventDefault(); void create(); }}>
+                  <Input aria-label="Título da atividade" placeholder="O que precisa ser feito?" value={title} onChange={event => setTitle(event.target.value)} autoFocus />
+                  <div>
+                    <select aria-label="Tipo da atividade" value={type} onChange={event => setType(event.target.value as PipelineTask['task_type'])}>
+                      {TASK_TYPES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select>
+                    <input aria-label="Data e hora" type="datetime-local" value={due} onChange={event => setDue(event.target.value)} />
+                  </div>
+                  <div className="deal-activity-form-actions">
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setCreating(false)}>Cancelar</Button>
+                    <Button type="submit" size="sm" disabled={!title.trim() || saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Criar'}</Button>
+                  </div>
+                </form>
+              )}
+              <button type="button" className="deal-activity-add" aria-expanded={creating} onClick={() => setCreating(open => !open)}>
+                <Plus className="h-4 w-4" aria-hidden="true" />Nova atividade
+              </button>
+            </footer>
           )}
         </section>
         <section className="deal-activities-detail" aria-label="Detalhe da atividade">
           {selected ? (
             <>
-              <header><h2>{selected.title}</h2><em className={`deal-chip is-${selected.status === 'completed' ? 'ok' : selected.overdue ? 'danger' : 'wait'}`}>{selected.overdue && selected.status !== 'completed' ? 'Com atraso' : STATUS_LABEL[selected.status] || selected.status}</em></header>
+              <header><h2>{selected.title}</h2><em className={`deal-chip is-${chipOf(selected)}`}>{chipText(selected)}</em></header>
               <dl>
-                <div><dt>Tipo</dt><dd>{TASK_TYPES.find(option => option.value === selected.task_type)?.label || selected.task_type}</dd></div>
+                <div><dt>Tipo</dt><dd>{typeLabel(selected.task_type)}</dd></div>
                 <div><dt>Agendada</dt><dd>{formatDateTime(selected.due_date)}</dd></div>
-                <div><dt>Responsável</dt><dd>{selected.assigned_to?.name || owner?.name || 'Sem responsável'}</dd></div>
+                <div><dt>Responsável</dt><dd>{(selected as { assigned_to?: { name?: string } }).assigned_to?.name || owner?.name || 'Sem responsável'}</dd></div>
                 {selected.completed_at && <div><dt>Concluída em</dt><dd>{formatDateTime(selected.completed_at)}</dd></div>}
               </dl>
               {selected.description && <p className="deal-activity-description">{selected.description}</p>}
               {selected.status !== 'completed' && <Button variant="outline" size="sm" onClick={() => void complete(selected)}><Check className="mr-1 h-4 w-4" />Marcar como concluída</Button>}
             </>
           ) : (
-            <div className="deal-detail-empty">
-              <HeaderAvatar contact={primary} name={primary?.name || deal.title} />
-              <p><strong>Selecione uma atividade</strong><br />Escolha uma atividade na lista para ver os detalhes.</p>
+            <div className="deal-stage-record">
+              <header><h2>{viewStage?.name ?? 'Etapa'}</h2><em className={`deal-chip is-${viewState === 'current' ? 'current' : viewState === 'done' ? 'ok' : 'idle'}`}>{STATE_TITLE[viewState]}</em></header>
+              {viewState === 'todo' ? (
+                <p className="deal-record-lead">O negócio ainda não passou por esta etapa. {viewIndex > currentIndex ? 'As atividades previstas aparecem ao lado.' : ''}</p>
+              ) : (
+                <>
+                  <h3>Registro da etapa</h3>
+                  <ol className="deal-record-timeline">
+                    <li>
+                      <strong>Entrou</strong>
+                      <span>{lastVisit?.enteredAt ? formatDateTime(lastVisit.enteredAt) : '—'}{lastVisit ? ` · ${lastVisit.movedBy ? `movido por ${lastVisit.movedBy}` : lastVisit.source ? `movido ${SOURCE_LABEL[lastVisit.source] ?? lastVisit.source}` : ''}` : ''}</span>
+                    </li>
+                    {viewState === 'done' && lastVisit?.leftAt && <li><strong>Saiu</strong><span>{formatDateTime(lastVisit.leftAt)}</span></li>}
+                    <li><strong>{viewState === 'current' ? 'Está há' : 'Permaneceu'}</strong><span>{formatSpan(lastVisit?.enteredAt, lastVisit?.leftAt)}</span></li>
+                    <li><strong>Atividades</strong><span>{stageTasks.length ? `${doneCount} de ${stageTasks.length} ${stageTasks.length === 1 ? 'concluída' : 'concluídas'}` : 'Nenhuma registrada'}</span></li>
+                  </ol>
+                </>
+              )}
+              <p className="deal-record-hint">Selecione uma atividade na lista para ver os detalhes.</p>
             </div>
           )}
           <footer>

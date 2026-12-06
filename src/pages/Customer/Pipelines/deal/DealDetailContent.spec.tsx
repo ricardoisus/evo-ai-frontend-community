@@ -46,7 +46,7 @@ const pipeline = {
   name: 'Comercial',
   stages: [
     { id: 'stage-1', name: 'Entrada', color: '#111111' },
-    { id: 'stage-2', name: 'Proposta', color: '#222222' },
+    { id: 'stage-2', name: 'Proposta', color: '#222222', default_activities: [{ title: 'Enviar proposta', task_type: 'email', priority: 'high', due_in_hours: 24 }] },
   ],
   custom_fields: { attributes: ['origem'] },
 } as Pipeline;
@@ -120,7 +120,7 @@ describe('DealDetailContent', () => {
     renderContent({ initial: 'activities' });
     const nav = await screen.findByRole('navigation', { name: 'Seções do negócio' });
     expect(within(nav).getAllByRole('button').map(button => button.textContent)).toEqual(['Atividades', 'Contatos', 'Negócio', 'Conversas', 'Arquivos', 'Histórico']);
-    expect(await screen.findByRole('list', { name: 'Etapas do pipeline' })).toBeInTheDocument();
+    expect(await screen.findByRole('list', { name: 'Jornada do negócio' })).toBeInTheDocument();
     fireEvent.click(within(nav).getByRole('button', { name: 'Histórico' }));
     expect(await screen.findByText('Mudou de etapa')).toBeInTheDocument();
     fireEvent.click(within(nav).getByRole('button', { name: 'Conversas' }));
@@ -192,13 +192,52 @@ describe('DealDetailContent', () => {
     await waitFor(() => expect(taskMocks.completeTask).toHaveBeenCalledWith('pipeline-1', 't1'));
   });
 
-  it('moves the deal when a step of the journey is clicked', async () => {
+  it('only selects a stage when its step is clicked, without moving the deal', async () => {
+    pipelineServiceMocks.getDeal.mockResolvedValue(deal);
+    taskMocks.getTasksForItem.mockResolvedValue({ data: [] });
+    renderContent({ initial: 'activities' });
+    fireEvent.click(await screen.findByRole('button', { name: /Proposta, ainda não percorrida/ }));
+    expect(screen.getByRole('button', { name: 'Mover para cá' })).toBeInTheDocument();
+    expect(pipelineServiceMocks.updateDeal).not.toHaveBeenCalled();
+    // etapa futura: atividades padrão aparecem como previstas
+    expect(screen.getByText('Enviar proposta')).toBeInTheDocument();
+    expect(screen.getByText('Prevista')).toBeInTheDocument();
+    // voltar para a etapa atual remove o botão de mover
+    fireEvent.click(screen.getByRole('button', { name: /Entrada, etapa atual/ }));
+    expect(screen.queryByRole('button', { name: 'Mover para cá' })).not.toBeInTheDocument();
+  });
+
+  it('moves the deal only when "Mover para cá" is pressed', async () => {
     pipelineServiceMocks.getDeal.mockResolvedValue(deal);
     pipelineServiceMocks.updateDeal.mockResolvedValue({ ...deal, stage_id: 'stage-2', pipeline_stage_id: 'stage-2' });
     taskMocks.getTasksForItem.mockResolvedValue({ data: [] });
     renderContent({ initial: 'activities' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Mover para Proposta' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Proposta, ainda não percorrida/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mover para cá' }));
     await waitFor(() => expect(pipelineServiceMocks.updateDeal).toHaveBeenCalledWith('deal-1', { pipeline_stage_id: 'stage-2' }));
+  });
+
+  it('shows the tasks and the record of a stage the deal already went through', async () => {
+    const inStage2 = {
+      ...deal,
+      stage_id: 'stage-2',
+      pipeline_stage_id: 'stage-2',
+      history: [{ id: 'm1', action: 'stage_moved', source: 'manual', changes: { previous: 'stage-1', current: 'stage-2' }, metadata: {}, created_at: '2026-11-18T10:00:00Z', actor: { id: 'u1', name: 'Bia' } }],
+    } as unknown as Deal;
+    pipelineServiceMocks.getDeal.mockResolvedValue(inStage2);
+    taskMocks.getTasksForItem.mockResolvedValue({ data: [
+      { id: 't-entry', title: 'Boas-vindas', status: 'completed', task_type: 'call', due_date: '2026-11-17T12:00:00Z', metadata: { stage_id: 'stage-1' } },
+      { id: 't-now', title: 'Enviar proposta', status: 'pending', task_type: 'email', due_date: '2026-11-19T12:00:00Z', metadata: { stage_id: 'stage-2' } },
+    ] });
+    renderContent({ initial: 'activities' });
+    expect(await screen.findByText('Enviar proposta')).toBeInTheDocument();
+    expect(screen.queryByText('Boas-vindas')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Entrada, já percorrida/ }));
+    expect(await screen.findByText('Boas-vindas')).toBeInTheDocument();
+    expect(screen.queryByText('Enviar proposta')).not.toBeInTheDocument();
+    expect(screen.getByText('Registro da etapa')).toBeInTheDocument();
+    expect(screen.getByText('1 de 1 concluída')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nova atividade' })).not.toBeInTheDocument();
   });
 
   it('flags a deal that needs follow-up', async () => {
