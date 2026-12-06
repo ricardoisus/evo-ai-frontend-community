@@ -22,7 +22,8 @@ import {
   TabsTrigger,
 } from '@evoapi/design-system';
 import { PipelineStage } from '@/types/analytics';
-import type { StageAutomationRule } from '@/types/analytics/pipelines';
+import type { StageAutomationRule, StageDefaultActivity } from '@/types/analytics/pipelines';
+import StageDefaultActivities from './StageDefaultActivities';
 import type { Label as ConversationLabel } from '@/types/settings/labels';
 import { labelsService } from '@/services/contacts/labelsService';
 import { pipelinesService } from '@/services/pipelines/pipelinesService';
@@ -61,6 +62,7 @@ interface EditStageModalProps {
     color: string;
     stage_type: string;
     automation_rules?: { description?: string; rules?: StageAutomationRule[] };
+    default_activities?: StageDefaultActivity[];
     custom_fields?: Record<string, unknown> & {
       attributes?: string[];
     };
@@ -85,6 +87,7 @@ export default function EditStageModal({
   const [stageType, setStageType] = useState('active');
   const [description, setDescription] = useState('');
   const [customAttributes, setCustomAttributes] = useState<Record<string, unknown>>({});
+  const [defaultActivities, setDefaultActivities] = useState<StageDefaultActivity[]>([]);
   const [automationRules, setAutomationRules] = useState<StageAutomationRule[]>([]);
   const [labels, setLabels] = useState<ConversationLabel[]>([]);
   const [pipelinesWithStages, setPipelinesWithStages] = useState<PipelineWithStages[]>([]);
@@ -201,6 +204,7 @@ export default function EditStageModal({
       setStageType(stage.stage_type || 'active');
       setDescription(stage.automation_rules?.description || stage.description || '');
       setAutomationRules(stage.automation_rules?.rules || []);
+      setDefaultActivities(stage.default_activities || []);
       // Load attributes array from custom_fields.attributes
       // Structure: custom_fields = { attributes: ["key1", "key2", ...] }
       const attributesArray = (stage.custom_fields?.attributes as string[]) || [];
@@ -261,6 +265,7 @@ export default function EditStageModal({
       name: name.trim(),
       color,
       stage_type: stageType,
+      default_activities: defaultActivities.filter(item => item.title.trim()).map(item => ({ ...item, title: item.title.trim() })),
       automation_rules: Object.keys(automationRulesPayload).length > 0 ? automationRulesPayload : undefined,
       custom_fields: attributeKeys.length > 0
         ? {
@@ -289,8 +294,9 @@ export default function EditStageModal({
         </DialogHeader>
 
         <Tabs defaultValue="details" className="flex-1 flex flex-col min-h-0">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="details">{t('editStage.details')}</TabsTrigger>
+            <TabsTrigger value="activities">Atividades</TabsTrigger>
             <TabsTrigger value="automation">{t('editStage.automation')}</TabsTrigger>
             <TabsTrigger value="attributes">{t('editStage.customAttributes')}</TabsTrigger>
           </TabsList>
@@ -392,6 +398,10 @@ export default function EditStageModal({
               </div>
             </div>
           </div>
+          </TabsContent>
+
+          <TabsContent value="activities" className="py-4 overflow-y-auto flex-1">
+            <StageDefaultActivities activities={defaultActivities} onChange={setDefaultActivities} disabled={loading} />
           </TabsContent>
 
           <TabsContent value="automation" className="py-4 overflow-y-auto flex-1">

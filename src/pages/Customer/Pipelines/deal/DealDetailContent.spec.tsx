@@ -145,6 +145,8 @@ describe('DealDetailContent', () => {
     pipelineServiceMocks.getDeal.mockResolvedValue(deal);
     pipelineServiceMocks.updateDeal.mockRejectedValue(new Error('boom'));
     renderContent();
+    // a aba abre em "Campos preenchidos"; o campo vazio fica no grupo de origem
+    fireEvent.click(await screen.findByRole('button', { name: /Informações gerais/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Anotações' }));
     const input = screen.getByRole('textbox', { name: 'Anotações' });
     fireEvent.change(input, { target: { value: 'Ligar amanhã' } });
@@ -188,6 +190,21 @@ describe('DealDetailContent', () => {
     expect(await screen.findByRole('button', { name: /Concluir Ligar/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Concluir Ligar/ }));
     await waitFor(() => expect(taskMocks.completeTask).toHaveBeenCalledWith('pipeline-1', 't1'));
+  });
+
+  it('moves the deal when a step of the journey is clicked', async () => {
+    pipelineServiceMocks.getDeal.mockResolvedValue(deal);
+    pipelineServiceMocks.updateDeal.mockResolvedValue({ ...deal, stage_id: 'stage-2', pipeline_stage_id: 'stage-2' });
+    taskMocks.getTasksForItem.mockResolvedValue({ data: [] });
+    renderContent({ initial: 'activities' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Mover para Proposta' }));
+    await waitFor(() => expect(pipelineServiceMocks.updateDeal).toHaveBeenCalledWith('deal-1', { pipeline_stage_id: 'stage-2' }));
+  });
+
+  it('flags a deal that needs follow-up', async () => {
+    pipelineServiceMocks.getDeal.mockResolvedValue({ ...deal, needs_follow_up: true });
+    renderContent({ initial: 'activities' });
+    expect(await screen.findByText('Follow-up necessário')).toBeInTheDocument();
   });
 });
 

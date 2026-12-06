@@ -11,6 +11,7 @@ import { usersService } from '@/services/users';
 import { customerDashboardService } from '@/services/dashboard/customerDashboardService';
 import type { CustomerDashboardParams, CustomerDashboardResponse } from '@/types/analytics/dashboard';
 import DashboardFiltersDialog from './components/DashboardFiltersDialog';
+import DashboardFunnelSection from './components/DashboardFunnelSection';
 import DashboardMetricsSection from './components/DashboardMetricsSection';
 import DashboardTrendsSection from './components/DashboardTrendsSection';
 import DashboardPerformanceSection from './components/DashboardPerformanceSection';
@@ -288,6 +289,8 @@ const CustomerDashboardPage = () => {
           {currentPeriodLabel} ({data.period.days} dias)
         </Badge>
       </div>
+
+      {data.funnel && <DashboardFunnelSection funnel={data.funnel} />}
 
       <div data-tour="dashboard-metrics">
         <DashboardMetricsSection data={data} t={t} />

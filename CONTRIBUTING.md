@@ -86,3 +86,14 @@ Thanks for helping make Evo CRM Frontend better!
 ---
 
 © 2026 Evolution Foundation
+
+## Regra de produto: tudo que é operado precisa existir no front-end
+
+Toda automação, integração ou feature nova entra com o seu reflexo na interface, no mesmo PR (ou em PR par,
+backend e front, que só são mesclados juntos). Isso vale também para manutenção e ajuste de integrações já existentes.
+
+- Não entregue automação "só de backend" (script, job, n8n, console) que o time precise operar: crie a tela para
+  configurar, ligar/desligar, ver o estado e os erros.
+- Quando uma automação legada só existe no backend, migre a configuração para o front antes de evoluí-la.
+- Referência de nível esperado: a configuração dos agentes de IA (tela própria, estado visível, testável).
+- Revisão de PR: feature de backend sem tela correspondente (ou issue ligada a ela) não passa.

@@ -27,6 +27,7 @@ import type {
   DealStatus,
   DealStatusFilter,
 } from '@/types/analytics';
+import type { StageDefaultActivity } from '@/types/analytics/pipelines';
 import { Contact } from '@/types';
 
 class PipelinesService {
@@ -199,6 +200,7 @@ class PipelinesService {
       stage_type?: string;
       automation_rules?: { description?: string };
       custom_fields?: Record<string, unknown>;
+      default_activities?: StageDefaultActivity[];
     },
   ): Promise<PipelineStage> {
     const response = await api.patch(`/pipelines/${pipelineId}/pipeline_stages/${stageId}`, {

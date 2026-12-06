@@ -118,7 +118,43 @@ export interface CustomerDashboardAiVsHuman {
   avg_first_response_time_human_seconds: number;
 }
 
+export interface FunnelSourceCount { name: string; count: number }
+export interface FunnelDaySummary { date: string; count: number; by_source: FunnelSourceCount[] }
+export interface FunnelDailyRow { date: string; total: number; by_source: FunnelSourceCount[] }
+export interface FunnelPeriodKpis {
+  new_leads: number;
+  won: number;
+  lost: number;
+  won_value: number;
+  conversion_rate: number;
+  avg_cycle_days: number;
+  open_value: number;
+  open_deals: number;
+}
+export interface FunnelStageRow {
+  id: string;
+  name: string;
+  color: string;
+  stage_type: string;
+  entered: number;
+  current: number;
+  needs_follow_up: number;
+}
+export interface FunnelOwnerRow { id: string | null; name: string; open: number; won: number; lost: number }
+export interface CustomerDashboardFunnel {
+  today: FunnelDaySummary;
+  yesterday: FunnelDaySummary;
+  daily: FunnelDailyRow[];
+  period: FunnelPeriodKpis;
+  previous_period: FunnelPeriodKpis;
+  stages: FunnelStageRow[];
+  owners: FunnelOwnerRow[];
+  needs_follow_up: number;
+  overdue_tasks: number;
+}
+
 export interface CustomerDashboardResponse {
+  funnel?: CustomerDashboardFunnel;
   period: CustomerDashboardPeriod;
   filters: {
     pipeline_id?: string;
