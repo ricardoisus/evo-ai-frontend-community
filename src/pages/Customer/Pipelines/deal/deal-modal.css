@@ -1,57 +1,187 @@
-/* Modal do negócio (S2). Tokens vêm de globals.css; claro/escuro herdam das variáveis. */
-.deal-modal { zoom: calc(1 / var(--shell-scale, 1)); padding: 0 !important; gap: 0 !important; display: flex !important; flex-direction: column; width: min(1180px, calc(100vw - 48px)) !important; max-width: none !important; height: min(860px, calc(100dvh - 48px)); max-height: calc(100dvh - 48px); overflow: hidden; background: var(--background); color: var(--foreground); border-radius: 8px; outline: none; }
-.deal-modal-close { position: absolute; top: 14px; right: 14px; z-index: 5; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px; color: var(--muted-foreground); background: var(--card); border: 1px solid var(--border); }
-.deal-modal-close:hover { color: var(--foreground); background: var(--muted); }
+/*
+ * Modal do negócio. Tokens vêm de globals.css (claro/escuro herdam as variáveis).
+ * Camadas: 1 casca → 2 cabeçalho → 3 abas → 4 atividades/jornada → 5 campos e associações →
+ * 6 conversas, arquivos, histórico → 7 conversa embutida (S4) → 8 telas estreitas.
+ * Raios: 6px controles, 10px painéis, 12px casca. Escala de texto: 12 / 13 / 14 / 18.
+ */
+
+/* 1 ── casca ─────────────────────────────────────────────── */
+.deal-modal { zoom: calc(1 / var(--shell-scale, 1)); padding: 0 !important; gap: 0 !important; display: flex !important; flex-direction: column; width: min(1180px, calc(100vw - 48px)) !important; max-width: none !important; height: min(860px, calc(100dvh - 48px)); max-height: calc(100dvh - 48px); overflow: hidden; background: var(--background); color: var(--foreground); border-radius: 12px; outline: none; box-shadow: var(--shadow-3); }
 .deal-modal button:focus-visible, .deal-modal a:focus-visible, .deal-modal select:focus-visible, .deal-modal input:focus-visible, .deal-modal textarea:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.deal-modal button { cursor: pointer; }
+.deal-modal button:disabled { cursor: not-allowed; }
 .deal-modal-body { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-.deal-modal-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 60px 10px 20px; background: var(--card); }
-.deal-modal-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.deal-modal-avatar { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 50%; object-fit: cover; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; background: var(--muted); color: var(--muted-foreground); }
-.deal-modal-titleblock { min-width: 0; }
-.deal-modal-title { display: flex; align-items: center; gap: 6px; font-size: 16px; line-height: 24px; font-weight: 600; min-width: 0; }
-.deal-modal-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.deal-modal-title button { color: var(--muted-foreground); padding: 4px; border-radius: 6px; }
-.deal-modal-title button:hover { color: var(--foreground); background: var(--muted); }
-.deal-modal-title-input { font-size: 18px; font-weight: 600; width: min(420px, 60vw); border: 1px solid var(--ring); border-radius: 8px; padding: 4px 8px; background: var(--background); }
-.deal-modal-subtitle { font-size: 13px; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.deal-modal-count { margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: var(--muted); font-weight: 600; }
-.deal-modal-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-.deal-modal-stage select, .deal-modal-owner select { height: 32px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--card); padding: 0 8px; font-size: 13px; max-width: 200px; }
-.deal-modal-owner { display: flex; align-items: center; gap: 6px; }
-.deal-modal-owner img, .deal-modal-owner-initial { width: 28px; height: 28px; border-radius: 50%; flex: 0 0 28px; display: grid; place-items: center; background: var(--muted); font-size: 12px; font-weight: 700; }
-.deal-modal-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 6px 20px 10px; background: var(--card); border-bottom: 1px solid var(--border); }
-.deal-quick-buttons { display: flex; gap: 4px; }
-.deal-quick { width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 6px; color: var(--muted-foreground); }
-.deal-quick:hover:not(:disabled) { color: var(--primary-text); }
-.deal-quick:hover:not(:disabled) { background: var(--muted); }
-.deal-quick:disabled { opacity: .35; cursor: not-allowed; }
-.deal-modal-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.deal-tag { display: inline-flex; align-items: center; gap: 6px; padding: 1px 6px; border: 1px solid var(--border-strong); background: var(--card); color: var(--foreground); border-radius: 4px; font-size: 12px; font-weight: 500; max-width: 220px; }
-.deal-tag > i { width: 6px; height: 6px; border-radius: 99px; flex-shrink: 0; }
-.deal-tag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.deal-tag button { display: grid; place-items: center; border-radius: 4px; color: var(--muted-foreground); }
-.deal-tag-add { position: relative; }
-.deal-tag-menu { position: absolute; z-index: 6; top: 38px; left: 0; width: 240px; max-height: 260px; overflow-y: auto; background: var(--popover); border: 1px solid var(--border); border-radius: 6px; box-shadow: var(--shadow-2); padding: 4px; }
-.deal-tag-menu button { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; padding: 6px 8px; border-radius: 6px; font-size: 13px; }
-.deal-tag-menu button:hover, .deal-tag-menu button.is-selected { background: var(--muted); }
-.deal-tag-menu i { width: 8px; height: 8px; border-radius: 99px; }
-.deal-tag-menu p { padding: 8px; font-size: 13px; color: var(--muted-foreground); }
-.deal-modal-tabs { display: flex; gap: 4px; padding: 0 16px; overflow-x: auto; background: var(--card); border-bottom: 1px solid var(--border); scrollbar-width: none; }
-.deal-modal-tabs::-webkit-scrollbar { display: none; }
-.deal-modal-tabs button { flex: 0 0 auto; padding: 10px 12px; font-size: 13px; font-weight: 500; color: var(--muted-foreground); border-bottom: 2px solid transparent; white-space: nowrap; }
-.deal-modal-tabs button:hover { color: var(--foreground); }
-.deal-modal-tabs button.is-active { color: var(--primary-text); border-bottom-color: var(--primary); }
-.deal-modal-main { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 16px 20px 24px; }
-.deal-tab-skeleton { display: grid; gap: 12px; }
-.deal-tab-skeleton span { height: 48px; border-radius: 6px; background: linear-gradient(90deg, var(--muted), var(--surface-sunken), var(--muted)); background-size: 200% 100%; animation: deal-shimmer 1.2s linear infinite; }
-@keyframes deal-shimmer { to { background-position: -200% 0; } }
-@media (prefers-reduced-motion: reduce) { .deal-tab-skeleton span { animation: none; } }
+.deal-modal-close, .deal-modal-pager { position: absolute; top: 6px; z-index: 5; height: 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--muted-foreground); }
+.deal-modal-close { right: 12px; width: 32px; display: grid; place-items: center; }
+.deal-modal-close:hover { color: var(--foreground); background: var(--muted); }
+.deal-modal-close.is-inline { position: static; flex-shrink: 0; }
+.deal-modal-pager { right: 52px; display: inline-flex; align-items: center; gap: 2px; padding: 0 2px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.deal-modal-pager button { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; }
+.deal-modal-pager button:hover:not(:disabled) { background: var(--muted); color: var(--foreground); }
+.deal-modal-pager button:disabled { opacity: .35; }
+.deal-modal-pager span { padding: 0 4px; white-space: nowrap; }
+.deal-modal-crumbs { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 160px 0 24px; flex: 0 0 auto; background: var(--card); font-size: 12px; color: var(--muted-foreground); min-width: 0; }
+.deal-modal-crumbs > span, .deal-modal-crumbs > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deal-modal-crumbs > svg { flex: 0 0 auto; opacity: .6; }
+.deal-modal-crumbs > strong { color: var(--foreground); font-weight: 600; min-width: 0; }
+.deal-modal-main { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 20px 24px 24px; }
 .deal-modal-error { display: grid; place-items: center; gap: 8px; padding: 48px 24px; text-align: center; }
 .deal-modal-error h2 { font-size: 18px; font-weight: 600; }
 .deal-modal-error p { color: var(--muted-foreground); max-width: 360px; }
 .deal-modal-error > div { display: flex; gap: 8px; margin-top: 8px; }
+.deal-tab-skeleton { display: grid; gap: 12px; }
+.deal-tab-skeleton span { height: 48px; border-radius: 8px; background: linear-gradient(90deg, var(--muted), var(--surface-sunken), var(--muted)); background-size: 200% 100%; animation: deal-shimmer 1.2s linear infinite; }
+@keyframes deal-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .deal-tab-skeleton span { animation: none; } .deal-step-dot, .deal-step-button { transition: none !important; } }
 
-/* campos (abas Contatos e Negócio) */
+/* 2 ── cabeçalho: identidade + status/etapa/responsável; depois ações rápidas e tags ── */
+.deal-modal-header { display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; padding: 2px 24px 14px; background: var(--card); }
+.deal-modal-identity { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 320px; }
+.deal-modal-avatar { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 50%; object-fit: cover; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; background: var(--muted); color: var(--muted-foreground); }
+.deal-modal-titleblock { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+.deal-modal-title { display: flex; align-items: center; gap: 4px; font-size: 18px; line-height: 26px; font-weight: 650; letter-spacing: -.01em; min-width: 0; }
+.deal-modal-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deal-modal-title button { color: var(--muted-foreground); padding: 4px; border-radius: 6px; opacity: 0; transition: opacity .12s; }
+.deal-modal-title:hover button, .deal-modal-title button:focus-visible { opacity: 1; }
+.deal-modal-title button:hover { color: var(--foreground); background: var(--muted); }
+.deal-modal-title-input { font-size: 18px; font-weight: 650; width: min(420px, 60vw); border: 1px solid var(--ring); border-radius: 8px; padding: 2px 8px; background: var(--background); color: var(--foreground); }
+.deal-modal-subtitle { font-size: 13px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deal-modal-count { margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--muted); font-size: 11px; font-weight: 600; }
+.deal-modal-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: 0 1 auto; }
+.deal-modal-stage select, .deal-modal-owner select { height: 34px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--card); color: var(--foreground); padding: 0 10px; font-size: 13px; max-width: 200px; }
+.deal-modal-owner { display: flex; align-items: center; gap: 8px; }
+.deal-modal-owner img, .deal-modal-owner-initial { width: 28px; height: 28px; border-radius: 50%; flex: 0 0 28px; display: grid; place-items: center; background: var(--muted); font-size: 12px; font-weight: 700; object-fit: cover; }
+.deal-modal-status { position: relative; display: inline-flex; align-items: center; gap: 8px; }
+.deal-status-actions { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-sunken); }
+.deal-status-actions button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--muted-foreground); font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.deal-status-actions button:hover:not(:disabled) { background: var(--card); color: var(--foreground); }
+.deal-status-actions button[data-tone="won"]:hover:not(:disabled) { color: var(--success-text); }
+.deal-status-actions button[data-tone="lost"]:hover:not(:disabled) { color: var(--danger-text); }
+.deal-status-actions button:disabled { opacity: .5; }
+.deal-status-seal { display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; line-height: 20px; padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, currentColor 14%, transparent); }
+.deal-status-seal.is-won { color: var(--success-text); }
+.deal-status-seal.is-lost { color: var(--danger-text); }
+.deal-lost-form { position: absolute; z-index: 6; top: calc(100% + 6px); right: 0; display: flex; flex-direction: column; gap: 8px; width: 300px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--popover); box-shadow: var(--shadow-3); }
+.deal-lost-form label { font-size: 12.5px; font-weight: 600; }
+.deal-lost-form textarea { font-size: 13px; padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--background); color: var(--foreground); resize: vertical; min-height: 64px; }
+.deal-lost-form div { display: flex; gap: 6px; justify-content: flex-end; }
+.deal-lost-form button { height: 30px; padding: 0 12px; border-radius: 6px; font-size: 13px; font-weight: 500; border: 1px solid var(--border-strong); background: var(--card); }
+.deal-lost-form button[type="submit"] { background: var(--danger-text); border-color: var(--danger-text); color: var(--card); }
+
+.deal-modal-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 0 24px 12px; background: var(--card); }
+.deal-quick-buttons { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.deal-quick { width: 32px; height: 32px; display: inline-grid; place-items: center; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--muted-foreground); transition: background .12s, color .12s, border-color .12s; }
+.deal-quick:hover:not(:disabled) { color: var(--primary-text); background: var(--muted); border-color: var(--border-strong); }
+.deal-quick:disabled { opacity: .4; }
+.deal-conversation-action.is-header { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+.deal-modal-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.deal-tag { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border: 1px solid var(--border-strong); background: var(--surface-sunken); color: var(--foreground); border-radius: 999px; font-size: 12px; font-weight: 500; max-width: 220px; }
+.deal-tag > i { width: 7px; height: 7px; border-radius: 99px; flex-shrink: 0; }
+.deal-tag > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deal-tag button { display: grid; place-items: center; border-radius: 4px; color: var(--muted-foreground); }
+.deal-tag button:hover { color: var(--danger-text); }
+.deal-followup { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--warning-text) 14%, transparent); color: var(--warning-text); }
+.deal-tag-add { position: relative; }
+.deal-tag-add .deal-quick { width: 24px; height: 24px; border-radius: 999px; border-style: dashed; }
+.deal-tag-menu { position: absolute; z-index: 6; top: 30px; left: 0; width: 240px; max-height: 260px; overflow-y: auto; background: var(--popover); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-3); padding: 4px; }
+.deal-tag-menu button { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; padding: 6px 8px; border-radius: 6px; font-size: 13px; }
+.deal-tag-menu button:hover, .deal-tag-menu button.is-selected { background: var(--muted); }
+.deal-tag-menu i { width: 8px; height: 8px; border-radius: 99px; }
+.deal-tag-menu p { padding: 8px; font-size: 13px; color: var(--muted-foreground); }
+
+/* 3 ── abas ───────────────────────────────────────────────── */
+.deal-modal-tabs { display: flex; gap: 2px; padding: 0 16px; overflow-x: auto; background: var(--card); border-bottom: 1px solid var(--border); scrollbar-width: none; }
+.deal-modal-tabs::-webkit-scrollbar { display: none; }
+.deal-modal-tabs button { flex: 0 0 auto; padding: 11px 12px 10px; font-size: 13.5px; font-weight: 500; color: var(--muted-foreground); border-bottom: 2px solid transparent; white-space: nowrap; transition: color .12s; }
+.deal-modal-tabs button:hover { color: var(--foreground); }
+.deal-modal-tabs button.is-active { color: var(--primary-text); border-bottom-color: var(--primary-text); font-weight: 600; }
+
+/* 4 ── atividades e jornada ──────────────────────────────── */
+.deal-activities { display: flex; flex-direction: column; gap: 16px; }
+.deal-journey { position: relative; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px 12px 16px; }
+.deal-journey-track { display: flex; overflow-x: auto; scrollbar-width: none; padding: 0 44px 2px 4px; }
+.deal-journey-track::-webkit-scrollbar { display: none; }
+.deal-step { position: relative; flex: 1 0 132px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 12.5px; color: var(--muted-foreground); min-width: 0; }
+.deal-step::before { content: ""; position: absolute; top: 14px; left: -50%; right: 50%; height: 2px; background: var(--border-strong); }
+.deal-step:first-child::before { display: none; }
+.deal-step.is-done::before, .deal-step.is-current::before { background: var(--primary); }
+.deal-step-button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 0 4px 2px; border: 0; background: transparent; color: inherit; font: inherit; border-radius: 8px; }
+.deal-step-dot { position: relative; z-index: 1; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums; background: var(--card); border: 2px solid var(--border-strong); color: var(--muted-foreground); transition: box-shadow .15s, border-color .15s; }
+.deal-step-name { max-width: 118px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deal-step-button:hover .deal-step-dot { border-color: var(--primary); }
+.deal-step-button:hover .deal-step-name { color: var(--foreground); }
+.deal-step.is-done .deal-step-dot { background: color-mix(in srgb, var(--primary) 12%, var(--card)); border-color: var(--primary); color: var(--primary-text); }
+.deal-step.is-current .deal-step-dot { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent); }
+.deal-step.is-current .deal-step-name { color: var(--primary-text); font-weight: 650; }
+.deal-step.is-selected .deal-step-name { color: var(--foreground); font-weight: 650; }
+.deal-step.is-selected:not(.is-current) .deal-step-dot { border-color: var(--primary); box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--primary); }
+.deal-step-owner { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; display: inline-grid; place-items: center; font-size: 9px; font-weight: 700; }
+.deal-step-move { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.deal-step-move:hover:not(:disabled) { background: var(--brand-sienna-dark, var(--primary)); }
+.deal-step-move:disabled { opacity: .5; }
+.deal-journey-nav { position: absolute; top: 14px; right: 10px; display: flex; gap: 4px; }
+.deal-journey-nav button { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; background: var(--card); border: 1px solid var(--border); color: var(--muted-foreground); }
+.deal-journey-nav button:hover { background: var(--muted); color: var(--foreground); }
+
+.deal-activities-split { display: grid; grid-template-columns: minmax(300px, 42%) minmax(0, 1fr); gap: 16px; height: clamp(340px, 46dvh, 520px); }
+.deal-activities-list, .deal-activities-detail { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.deal-activities-list > header, .deal-activities-detail > header, .deal-stage-record > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.deal-activities-list h2, .deal-activities-detail h2, .deal-stage-record h2 { font-size: 14px; font-weight: 650; }
+.deal-activities-list > header p { font-size: 12px; color: var(--muted-foreground); margin-top: 1px; }
+.deal-progress { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted-foreground); background: var(--muted); border-radius: 999px; padding: 1px 8px; }
+.deal-activities-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 8px 8px; }
+.deal-activity-day h3 { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted-foreground); margin: 12px 8px 4px; }
+.deal-activity-day h3 span { font-size: 11px; font-weight: 500; background: var(--muted); border-radius: 999px; padding: 0 7px; }
+.deal-activity-day li { position: relative; display: flex; align-items: center; gap: 6px; border-radius: 8px; border-left: 3px solid transparent; }
+.deal-activity-day li:hover { background: var(--muted); }
+.deal-activity-day li.is-selected { background: var(--accent); border-left-color: var(--primary); }
+.deal-activity-item { flex: 1; min-width: 0; display: grid; gap: 3px; text-align: left; padding: 8px 8px 8px 10px; }
+.deal-activity-item.is-static, .deal-activity-item.is-planned { cursor: default; }
+.deal-activity-title { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 500; overflow-wrap: anywhere; }
+.deal-activity-title.is-done { text-decoration: line-through; color: var(--muted-foreground); }
+.deal-activity-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.deal-activity-check { width: 24px; height: 24px; margin-right: 8px; display: grid; place-items: center; flex: 0 0 24px; border-radius: 50%; border: 1.5px solid var(--border-strong); color: transparent; transition: all .12s; }
+.deal-activity-check:hover { border-color: var(--success-text); color: var(--success-text); background: color-mix(in srgb, var(--success-text) 10%, transparent); }
+.deal-activity-done { width: 20px; height: 20px; flex: 0 0 20px; margin-right: 10px; color: var(--success-text); }
+.deal-activity-day.is-planned li, .deal-activity-day.is-planned li:hover { background: transparent; border: 1px dashed var(--border-strong); margin: 4px 0; }
+.deal-activity-day.is-planned .deal-activity-title { color: var(--muted-foreground); }
+.deal-planned-note { margin: 6px 10px 0; font-size: 12px; color: var(--muted-foreground); }
+.deal-chip { font-style: normal; font-size: 11px; font-weight: 600; padding: 0 8px; line-height: 18px; border-radius: 999px; background: var(--muted); color: var(--muted-foreground); }
+.deal-chip.is-ok { background: color-mix(in srgb, var(--success-text) 14%, transparent); color: var(--success-text); }
+.deal-chip.is-danger { background: color-mix(in srgb, var(--danger-text) 14%, transparent); color: var(--danger-text); }
+.deal-chip.is-wait { background: color-mix(in srgb, var(--warning-text) 14%, transparent); color: var(--warning-text); }
+.deal-activities-new { flex: 0 0 auto; border-top: 1px solid var(--border); padding: 4px 8px; }
+.deal-activity-add { display: flex; align-items: center; gap: 8px; width: 100%; height: 36px; padding: 0 8px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--primary-text); }
+.deal-activity-add:hover { background: var(--muted); }
+.deal-activity-form { display: grid; gap: 8px; padding: 10px; margin-bottom: 4px; background: var(--surface-sunken); border-radius: 8px; }
+.deal-activity-form > div:first-of-type { display: flex; gap: 8px; flex-wrap: wrap; }
+.deal-activity-form select, .deal-activity-form input[type=datetime-local] { height: 32px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--card); color: var(--foreground); padding: 0 8px; font-size: 13px; flex: 1 1 140px; min-width: 0; }
+.deal-activity-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+.deal-activities-detail > header { flex-wrap: wrap; justify-content: flex-start; }
+.deal-activities-detail dl { display: grid; gap: 8px; font-size: 13px; padding: 14px 16px 0; }
+.deal-activities-detail dl div { display: flex; gap: 12px; }
+.deal-activities-detail dt { color: var(--muted-foreground); min-width: 96px; }
+.deal-activities-detail > button, .deal-activities-detail > .deal-activity-description { margin: 12px 16px 0; align-self: flex-start; }
+.deal-activity-description { font-size: 13px; white-space: pre-wrap; }
+.deal-activities-detail > footer { margin-top: auto; padding: 12px 16px; border-top: 1px solid var(--border); }
+.deal-stage-record { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
+.deal-stage-record > h3 { font-size: 12px; font-weight: 600; color: var(--muted-foreground); padding: 14px 16px 6px; }
+.deal-chip.is-current { background: color-mix(in srgb, var(--primary-text) 12%, transparent); color: var(--primary-text); }
+.deal-chip.is-idle { background: transparent; border: 1px dashed var(--border-strong); }
+.deal-record-lead { padding: 14px 16px 0; font-size: 13px; color: var(--muted-foreground); }
+.deal-record-timeline { position: relative; display: grid; gap: 14px; margin: 4px 16px 0 22px; padding-left: 16px; border-left: 2px solid var(--border); font-size: 13px; }
+.deal-record-timeline li { position: relative; display: grid; gap: 1px; }
+.deal-record-timeline li::before { content: ""; position: absolute; left: -22px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--card); border: 2px solid var(--primary); }
+.deal-record-timeline strong { font-weight: 600; }
+.deal-record-timeline span { color: var(--muted-foreground); }
+.deal-record-hint { margin: auto 16px 12px; padding-top: 16px; font-size: 12px; color: var(--muted-foreground); }
+.deal-detail-empty { display: grid; place-items: center; gap: 10px; text-align: center; padding: 32px 16px; color: var(--muted-foreground); font-size: 13px; flex: 1; align-content: center; }
+.deal-detail-empty strong { color: var(--foreground); }
+.deal-empty-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: var(--muted); color: var(--muted-foreground); }
+.deal-empty-note { padding: 28px 12px; text-align: center; font-size: 13px; color: var(--muted-foreground); }
+
+/* 5 ── campos (abas Contatos e Negócio) e associações ──────── */
 .deal-fields { background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .deal-fields-title { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--border); color: var(--muted-foreground); }
 .deal-fields-title h2 { font-size: 14px; font-weight: 600; color: var(--foreground); }
@@ -82,7 +212,6 @@
 .deal-attrs summary { cursor: pointer; font-size: 14px; font-weight: 600; }
 .deal-attrs > :not(summary) { margin-top: 12px; }
 
-/* associações */
 .deal-associate { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .deal-associate select { flex: 1 1 200px; min-width: 0; height: 32px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--card); padding: 0 8px; font-size: 13px; }
 .deal-associate.is-stacked { flex-direction: column; align-items: stretch; }
@@ -104,112 +233,108 @@
 .deal-collapse p { font-size: 13px; color: var(--muted-foreground); padding: 4px; }
 .deal-collapse .deal-modal-avatar { width: 24px; height: 24px; flex-basis: 24px; font-size: 10px; }
 
-/* atividades */
-.deal-stepper-wrap { position: relative; background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px 8px 10px; margin-bottom: 12px; }
-.deal-stepper { display: flex; overflow-x: auto; scrollbar-width: none; padding: 0 36px 0 4px; }
-.deal-stepper::-webkit-scrollbar { display: none; }
-.deal-step { position: relative; flex: 1 0 120px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; font-size: 12px; color: var(--muted-foreground); min-width: 0; }
-.deal-step::before { content: ""; position: absolute; top: 12px; left: -50%; right: 50%; height: 2px; background: var(--border-strong); }
-.deal-step:first-child::before { display: none; }
-.deal-step.is-done::before, .deal-step.is-current::before { background: var(--primary); }
-.deal-step-dot { position: relative; z-index: 1; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 12px; background: var(--card); border: 1px solid var(--border-strong); }
-.deal-step.is-done .deal-step-dot { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
-.deal-step.is-current .deal-step-dot { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
-.deal-step.is-current .deal-step-name { color: var(--primary-text); font-weight: 600; }
-.deal-step-name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.deal-step-owner { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; display: inline-grid; place-items: center; font-size: 9px; }
-.deal-stepper-nav { position: absolute; top: 10px; right: 6px; display: flex; flex-direction: column; gap: 2px; }
-.deal-stepper-nav button { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; background: var(--card); border: 1px solid var(--border); }
-.deal-activities-split { display: grid; grid-template-columns: minmax(280px, 40%) minmax(0, 1fr); gap: 12px; min-height: 320px; }
-.deal-activities-list, .deal-activities-detail { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.deal-activities-list > header { display: flex; align-items: center; justify-content: space-between; }
-.deal-activities-list h2, .deal-activities-detail h2 { font-size: 15px; font-weight: 600; }
-.deal-activity-form { display: grid; gap: 8px; padding: 10px; background: var(--surface-sunken); border-radius: 6px; }
-.deal-activity-form > div:first-of-type { display: flex; gap: 8px; flex-wrap: wrap; }
-.deal-activity-form select, .deal-activity-form input[type=datetime-local] { height: 32px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--card); padding: 0 8px; font-size: 13px; flex: 1 1 140px; min-width: 0; }
-.deal-activity-form-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.deal-activity-day h3 { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin: 6px 0; }
-.deal-activity-day h3 span { font-size: 11px; font-weight: 500; background: var(--muted); border-radius: 6px; padding: 1px 6px; color: var(--muted-foreground); }
-.deal-activity-day li { display: flex; align-items: center; gap: 6px; }
-.deal-activity-item { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: left; padding: 6px 10px; border-radius: 6px; border-left: 2px solid transparent; }
-button.deal-activity-item:hover { background: var(--muted); }
-.deal-activity-item.is-selected { background: var(--accent); border-left-color: var(--primary); }
-.deal-activity-title { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
-.deal-activity-title.is-done { text-decoration: line-through; color: var(--muted-foreground); }
-.deal-activity-meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted-foreground); }
-.deal-activity-check { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; border: 1px solid var(--border-strong); color: var(--success-text); }
-.deal-activity-check:hover { background: var(--muted); }
-.deal-activity-done { color: var(--success-text); margin-right: 8px; }
-.deal-chip { font-style: normal; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 6px; background: var(--muted); color: var(--muted-foreground); }
-.deal-chip.is-ok { background: color-mix(in srgb, var(--success-text) 14%, transparent); color: var(--success-text); }
-.deal-chip.is-danger { background: color-mix(in srgb, var(--danger-text) 14%, transparent); color: var(--danger-text); }
-.deal-chip.is-wait { background: color-mix(in srgb, var(--warning-text) 14%, transparent); color: var(--warning-text); }
-.deal-activities-detail > header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.deal-activities-detail dl { display: grid; gap: 6px; font-size: 13px; }
-.deal-activities-detail dl div { display: flex; gap: 8px; }
-.deal-activities-detail dt { color: var(--muted-foreground); min-width: 90px; }
-.deal-activities-detail footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); }
-.deal-activity-description { font-size: 13px; white-space: pre-wrap; }
-.deal-detail-empty { display: grid; place-items: center; gap: 10px; text-align: center; padding: 32px 16px; color: var(--muted-foreground); font-size: 14px; flex: 1; align-content: center; }
-.deal-detail-empty strong { color: var(--foreground); }
-.deal-empty-icon { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 14px; background: var(--accent); color: var(--primary-text); }
 
-/* conversas */
-.deal-conversations { display: grid; grid-template-columns: minmax(280px, 36%) minmax(0, 1fr); background: var(--card); border: 1px solid var(--border); border-radius: 12px; min-height: 360px; overflow: hidden; }
-.deal-conversations-list { padding: 12px; border-right: 1px solid var(--border); min-width: 0; }
-.deal-conversations-list > header h2 { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
-.deal-conversations-list li { display: flex; align-items: center; gap: 4px; border-radius: 10px; }
-.deal-conversations-list li > button:first-child { flex: 1; min-width: 0; display: flex; gap: 10px; text-align: left; padding: 8px; border-radius: 10px; }
+
+/* 5b ── refinos dos campos e associações ──────────────────── */
+.deal-fields { border-radius: 10px; }
+.deal-fields-title { padding: 12px 16px; }
+.deal-fields-title h2 { font-size: 14px; }
+.deal-fields-body { grid-template-columns: 220px minmax(0, 1fr); }
+.deal-fields-groups { padding: 8px; }
+.deal-fields-groups button { padding: 7px 10px; font-size: 13px; white-space: nowrap; border-left-width: 3px; }
+.deal-fields-groups button b { border-radius: 999px; }
+.deal-fields-search { width: min(300px, 100%); height: 34px; border-radius: 8px; }
+.deal-fields-search input { font-size: 13px; }
+.deal-fields-row { padding: 3px 0; }
+.deal-attrs { border-radius: 10px; padding: 10px 16px; }
+.deal-attrs summary { font-size: 13px; }
+.deal-associate { margin-bottom: 8px; }
+.deal-associate select { font-size: 13px; height: 34px; border-radius: 8px; }
+
+/* 6 ── conversas, arquivos e histórico ───────────────────── */
+.deal-conversations { display: grid; grid-template-columns: minmax(280px, 36%) minmax(0, 1fr); background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.deal-conversations-list { padding: 8px; border-right: 1px solid var(--border); min-width: 0; }
+.deal-conversations-list > header h2 { font-size: 13px; font-weight: 650; padding-left: 4px; }
+.deal-conversations-list li { display: flex; align-items: center; gap: 4px; border-radius: 8px; }
+.deal-conversations-list li > button:first-child { flex: 1; min-width: 0; display: flex; gap: 10px; text-align: left; padding: 8px; border-radius: 8px; }
 .deal-conversations-list li > button:first-child:hover, .deal-conversations-list li.is-selected > button:first-child { background: var(--accent); }
-.deal-conversation-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.deal-conversations-list .deal-modal-avatar { width: 32px; height: 32px; flex-basis: 32px; font-size: 12px; }
+.deal-conversation-text { display: grid; gap: 2px; min-width: 0; flex: 1; font-size: 13px; }
 .deal-conversation-top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted-foreground); }
-.deal-conversation-snippet { font-size: 13px; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deal-conversation-snippet { font-size: 12px; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deal-conversation-panel { display: flex; min-width: 0; }
+.deal-conversations-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 56px 24px; min-height: 300px; background: var(--card); border: 1px dashed var(--border-strong); border-radius: 10px; }
+.deal-conversations-empty h2 { font-size: 15px; font-weight: 650; margin-top: 4px; }
+.deal-conversations-empty p { max-width: 380px; font-size: 13px; color: var(--muted-foreground); }
+.deal-conversations-empty-actions { margin-top: 8px; }
+.deal-conversations-empty .deal-associate { width: 100%; max-width: 440px; margin: 12px 0 0; }
 
-/* painel simples (arquivos, histórico) */
-.deal-panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.deal-panel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; }
 .deal-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-.deal-panel-header h2 { font-size: 15px; font-weight: 600; }
-.deal-panel-header p { font-size: 13px; color: var(--muted-foreground); }
-.deal-upload { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font-size: 14px; font-weight: 600; cursor: pointer; }
+.deal-panel-header h2 { font-size: 14px; font-weight: 650; }
+.deal-panel-header p { font-size: 12px; color: var(--muted-foreground); }
+.deal-upload { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font-size: 13px; font-weight: 600; cursor: pointer; }
 .deal-upload:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
-.deal-files { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
-.deal-files li { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; min-width: 0; }
-.deal-files img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; }
+.deal-files { display: grid; grid-template-columns: minmax(0, 1fr); }
+.deal-files li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); min-width: 0; }
+.deal-files li:last-child { border-bottom: 0; }
+.deal-files img { width: 36px; height: 36px; border-radius: 6px; object-fit: cover; }
 .deal-files li > div { flex: 1; min-width: 0; }
-.deal-files p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.deal-files small { color: var(--muted-foreground); }
-.deal-files a, .deal-files button { padding: 6px; border-radius: 6px; }
+.deal-files p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; }
+.deal-files small { font-size: 12px; color: var(--muted-foreground); }
+.deal-files a, .deal-files button { padding: 6px; border-radius: 6px; color: var(--muted-foreground); }
+.deal-files a:hover { background: var(--muted); color: var(--foreground); }
 .deal-files button { color: var(--danger-text); }
-.deal-history-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-.deal-history-filters select { height: 38px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); padding: 0 10px; font-size: 14px; min-width: 160px; }
-.deal-history-day h3 { font-size: 13px; font-weight: 700; margin: 14px 0 8px; text-transform: capitalize; }
-.deal-history-item { display: flex; gap: 12px; padding: 10px 12px; margin-bottom: 8px; background: var(--surface-sunken); border-radius: 10px; }
-.deal-history-icon { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; border-radius: 10px; background: var(--accent); color: var(--primary-text); }
+.deal-files button:hover { background: var(--muted); }
+.deal-files > li > svg:first-child { color: var(--muted-foreground); }
+.deal-history-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.deal-history-filters select { height: 34px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--card); color: var(--foreground); padding: 0 10px; font-size: 13px; min-width: 150px; }
+.deal-history-day h3 { font-size: 12px; font-weight: 600; color: var(--muted-foreground); margin: 16px 0 2px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.deal-history-item { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.deal-history-day ol > li:last-child { border-bottom: 0; }
+.deal-history-icon { width: 28px; height: 28px; flex: 0 0 28px; display: grid; place-items: center; border-radius: 8px; background: var(--muted); color: var(--muted-foreground); }
 .deal-history-item > div { min-width: 0; display: grid; gap: 2px; }
-.deal-history-item p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.deal-history-changes { font-size: 13px; overflow-wrap: anywhere; }
+.deal-history-item p:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.deal-history-source { font-size: 11px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .04em; }
+.deal-history-changes { font-size: 12.5px; overflow-wrap: anywhere; }
 .deal-history-meta { font-size: 12px; color: var(--muted-foreground); }
 
-/* telas estreitas: o modal vira tela cheia e as colunas empilham */
+/* 8 ── telas estreitas: tela cheia, colunas empilhadas ───── */
 @media (max-width: 760px) {
   .deal-modal { width: 100vw !important; height: 100dvh; max-height: 100dvh; border-radius: 0; top: 0 !important; left: 0 !important; transform: none !important; translate: none !important; }
-  .deal-modal-header { flex-wrap: wrap; padding: 12px 56px 8px 14px; }
-  .deal-modal-controls { width: 100%; }
-  .deal-modal-stage { flex: 1; min-width: 0; }
-  .deal-modal-stage select { width: 100%; max-width: none; }
-  .deal-modal-actions { padding: 6px 14px 10px; }
-  .deal-modal-main { padding: 12px 14px 20px; }
-  .deal-fields-body, .deal-activities-split, .deal-conversations { grid-template-columns: minmax(0, 1fr); }
+  .deal-modal-crumbs { padding: 0 140px 0 14px; }
+  .deal-modal-crumbs > span, .deal-modal-crumbs > svg { display: none; }
+  .deal-modal-pager span { display: none; }
+  .deal-modal-pager button, .deal-modal-close { min-width: 36px; min-height: 36px; }
+  .deal-modal-header { flex-direction: column; align-items: stretch; padding: 0 14px 12px; gap: 12px; }
+  .deal-modal-identity { flex-basis: auto; }
+  .deal-modal-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+  .deal-modal-status { grid-column: 1 / -1; flex-wrap: wrap; }
+  .deal-status-actions { display: flex; width: 100%; }
+  .deal-status-actions button { flex: 1; justify-content: center; min-height: 36px; }
+  .deal-lost-form { left: 0; right: 0; width: auto; }
+  .deal-modal-stage select, .deal-modal-owner select { width: 100%; max-width: none; min-height: 36px; }
+  .deal-modal-owner { min-width: 0; } .deal-modal-owner select { flex: 1; min-width: 0; }
+  .deal-modal-actions { padding: 0 14px 12px; }
+  .deal-quick { min-width: 36px; min-height: 36px; }
+  .deal-modal-tabs { padding: 0 8px; }
+  .deal-modal-tabs button { min-height: 40px; }
+  .deal-modal-main { padding: 14px 14px 20px; }
+  .deal-journey-nav { display: none; }
+  .deal-journey-track { padding-right: 4px; }
+  .deal-activities-split { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .deal-activities-list { max-height: 60dvh; }
+  .deal-activities-detail { min-height: 220px; }
+  .deal-fields-body, .deal-conversations { grid-template-columns: minmax(0, 1fr); }
   .deal-fields-groups { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); }
-  .deal-fields-groups button { white-space: nowrap; border-left: 0; border-bottom: 3px solid transparent; }
+  .deal-fields-groups button { border-left: 0; border-bottom: 3px solid transparent; }
   .deal-fields-groups button.is-active { border-bottom-color: var(--primary); }
   .deal-fields-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .deal-conversations-list { border-right: 0; border-bottom: 1px solid var(--border); }
-  .deal-modal-close, .deal-quick, .deal-modal-tabs button { min-height: 44px; min-width: 44px; }
+  .deal-associate { flex-wrap: wrap; }
 }
 
-/* ── S4: conversa embutida, painel lateral e ação de conversa ── */
+/* 7 ── conversa embutida, painel lateral e ação de conversa (S4) ── */
 .deal-conversations { height: clamp(420px, 58dvh, 640px); min-height: 0; }
 .deal-conversations-list { overflow-y: auto; }
 .deal-conversations-list > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
@@ -248,142 +373,3 @@ button.deal-activity-item:hover { background: var(--muted); }
   .deal-conversation-action { min-height: 44px; }
 }
 
-/* ── S5: navegação anterior/próximo e acabamento do cabeçalho ── */
-.deal-modal-pager { position: absolute; top: 14px; right: 62px; z-index: 5; height: 36px; display: inline-flex; align-items: center; gap: 2px; padding: 0 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--muted-foreground); font-size: 12px; font-variant-numeric: tabular-nums; }
-.deal-modal-pager button { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 6px; }
-.deal-modal-pager button:hover:not(:disabled) { background: var(--muted); color: var(--foreground); }
-.deal-modal-pager button:disabled { opacity: .35; cursor: not-allowed; }
-.deal-modal-pager span { padding: 0 4px; white-space: nowrap; }
-.deal-modal-header { padding-right: 190px; border-bottom: 1px solid var(--border); }
-.deal-modal-avatar { width: 48px; height: 48px; flex-basis: 48px; }
-@media (max-width: 760px) { .deal-modal-pager { top: 10px; right: 56px; } .deal-modal-pager span { display: none; } .deal-modal-header { padding-right: 140px; } .deal-modal-pager button { min-width: 44px; min-height: 36px; } }
-
-/* ── R5 (repaginada 2): modal e abas sóbrios, seguindo o guia de tokens da R3 ── */
-.deal-modal-header { padding: 12px 190px 10px 20px; }
-.deal-modal-avatar { width: 32px; height: 32px; flex-basis: 32px; font-size: 12px; }
-.deal-modal-title { font-size: 16px; }
-.deal-modal-subtitle { font-size: 12px; font-variant-numeric: tabular-nums; }
-.deal-modal-count { border-radius: 4px; font-size: 11px; }
-.deal-modal-controls { gap: 8px; }
-.deal-status-actions button { height: 28px; padding: 0 10px; font-size: 12px; font-weight: 500; background: transparent; color: var(--muted-foreground); border-color: var(--border); }
-.deal-status-actions button:hover:not(:disabled) { color: var(--foreground); background: var(--muted); }
-.deal-status-actions button:first-child:not(:disabled) { color: var(--success-text); }
-.deal-modal-owner img, .deal-modal-owner-initial { width: 24px; height: 24px; flex-basis: 24px; font-size: 11px; }
-.deal-modal-stage select, .deal-modal-owner select { height: 28px; font-size: 12px; }
-.deal-modal-pager { top: 12px; height: 32px; border-radius: 6px; }
-.deal-modal-pager button { width: 26px; height: 26px; }
-.deal-modal-close { top: 12px; right: 12px; }
-.deal-modal-actions { padding: 4px 20px 8px; gap: 4px 16px; }
-.deal-quick { width: 28px; height: 28px; }
-.deal-modal-tabs { padding: 0 12px; gap: 0; }
-.deal-modal-tabs button { padding: 9px 12px; font-size: 13px; }
-.deal-modal-main { padding: 12px 20px 20px; }
-
-/* Atividades: stepper sem moldura, listas planas */
-.deal-stepper-wrap { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; padding: 4px 0 12px; margin-bottom: 12px; }
-.deal-step::before { top: 10px; height: 1px; }
-.deal-step-dot { width: 20px; height: 20px; font-size: 11px; }
-.deal-step { gap: 4px; }
-.deal-stepper-nav { top: 2px; right: 0; flex-direction: row; }
-.deal-stepper-nav button { width: 22px; height: 22px; }
-.deal-activities-list, .deal-activities-detail { padding: 12px; gap: 6px; }
-.deal-activities-list h2, .deal-activities-detail h2 { font-size: 14px; }
-.deal-activity-item { padding: 6px 8px; }
-.deal-activity-title { font-size: 13px; }
-.deal-activity-check { width: 24px; height: 24px; }
-.deal-empty-icon { width: 40px; height: 40px; border-radius: 6px; background: var(--muted); color: var(--muted-foreground); }
-.deal-detail-empty { font-size: 13px; padding: 24px 16px; }
-
-/* Campos: grupos mais estreitos, rótulos que não quebram */
-.deal-fields-title { padding: 8px 16px; }
-.deal-fields-title h2 { font-size: 13px; }
-.deal-fields-body { grid-template-columns: 200px minmax(0, 1fr); }
-.deal-fields-groups { padding: 8px; }
-.deal-fields-groups button { padding: 5px 8px; font-size: 13px; white-space: nowrap; }
-.deal-fields-groups button b { border-radius: 4px; }
-.deal-fields-search { width: min(280px, 100%); }
-.deal-fields-search input { font-size: 13px; }
-.deal-fields-row { padding: 2px 0; }
-.deal-attrs { border-radius: 8px; padding: 8px 16px; }
-.deal-attrs summary { font-size: 13px; }
-
-/* Conversas */
-.deal-conversations { border-radius: 8px; }
-.deal-conversations-list { padding: 8px; }
-.deal-conversations-list > header h2 { font-size: 13px; }
-.deal-conversations-list li, .deal-conversations-list li > button:first-child { border-radius: 6px; }
-.deal-conversations-list li > button:first-child { padding: 6px 8px; gap: 8px; }
-.deal-conversations-list .deal-modal-avatar { width: 28px; height: 28px; flex-basis: 28px; }
-.deal-associate { margin-bottom: 8px; flex-wrap: nowrap; }
-.deal-associate select { font-size: 12px; }
-.deal-conversation-snippet, .deal-conversation-top { font-size: 12px; }
-.deal-embedded-composer textarea { border-radius: 6px; font-size: 13px; }
-.deal-spy-bar { font-size: 12px; }
-
-/* Arquivos e histórico: linhas compactas */
-.deal-panel { border-radius: 8px; padding: 12px 16px; }
-.deal-panel-header h2 { font-size: 14px; }
-.deal-panel-header p { font-size: 12px; }
-.deal-upload { height: 32px; padding: 0 12px; border-radius: 6px; font-size: 13px; font-weight: 500; }
-.deal-files { grid-template-columns: minmax(0, 1fr); gap: 0; }
-.deal-files li { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: 6px 0; gap: 10px; }
-.deal-files li:last-child { border-bottom: 0; }
-.deal-files img { width: 28px; height: 28px; border-radius: 4px; }
-.deal-files p { font-size: 13px; }
-.deal-files small { font-size: 12px; }
-.deal-files svg { color: var(--muted-foreground); }
-.deal-files button svg { color: var(--danger-text); }
-.deal-history-filters { gap: 8px; margin-bottom: 4px; }
-.deal-history-filters select { height: 32px; border-radius: 6px; border-color: var(--border-strong); background: var(--card); font-size: 13px; min-width: 140px; }
-.deal-history-day h3 { font-size: 12px; font-weight: 600; color: var(--muted-foreground); margin: 12px 0 2px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
-.deal-history-item { background: transparent; border-radius: 0; margin: 0; padding: 8px 0; gap: 10px; border-bottom: 1px solid var(--border); }
-.deal-history-day ol > li:last-child { border-bottom: 0; }
-.deal-history-icon { width: 24px; height: 24px; flex-basis: 24px; border-radius: 4px; background: var(--muted); color: var(--muted-foreground); }
-.deal-history-item p:first-child { font-size: 13px; gap: 8px; }
-.deal-history-source { font-size: 11px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: .04em; }
-.deal-history-changes { font-size: 12px; color: var(--foreground); }
-.deal-history-meta { font-size: 12px; }
-.deal-chip { border-radius: 4px; font-weight: 500; }
-.deal-empty-note { padding: 20px 8px; font-size: 13px; }
-
-@media (max-width: 760px) {
-  .deal-modal-header { padding: 10px 140px 6px 14px; }
-  .deal-modal-controls { flex-wrap: wrap; gap: 6px; }
-  .deal-associate { flex-wrap: wrap; }
-  .deal-fields-groups button { white-space: nowrap; }
-  .deal-stepper-nav { display: none; }
-  .deal-modal-main { padding: 10px 14px 20px; }
-}
-@media (max-width: 760px) {
-  .deal-modal-header { flex-direction: column; align-items: stretch; padding: 10px 14px 8px; gap: 8px; }
-  .deal-modal-identity { padding-right: 150px; }
-  .deal-modal-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
-  .deal-modal-status { grid-column: 1 / -1; }
-  .deal-status-actions { display: flex; width: 100%; }
-  .deal-status-actions button { flex: 1; white-space: nowrap; min-height: 36px; }
-  .deal-modal-stage select, .deal-modal-owner select { width: 100%; max-width: none; min-height: 36px; }
-  .deal-modal-owner { min-width: 0; } .deal-modal-owner select { flex: 1; min-width: 0; }
-  .deal-quick-buttons { flex-wrap: wrap; }
-  .deal-modal-actions { padding: 4px 14px 8px; }
-  .deal-quick { min-width: 36px; min-height: 36px; }
-  .deal-modal-tabs button { min-height: 40px; min-width: 0; }
-}
-
-/* Stepper clicável: mover o negócio de etapa direto pela jornada */
-.deal-step-button { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-width: 0; background: transparent; border: 0; padding: 2px 4px; color: inherit; font: inherit; cursor: pointer; border-radius: 8px; transition: background .15s ease; }
-.deal-step-button:not(:disabled):hover { background: color-mix(in srgb, var(--primary) 8%, transparent); }
-.deal-step-button:not(:disabled):hover .deal-step-dot { border-color: var(--primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent); }
-.deal-step-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.deal-step-button:disabled { cursor: default; }
-.deal-step.is-current .deal-step-button:disabled { opacity: 1; }
-.deal-step-button .deal-step-name { max-width: 110px; }
-.deal-step.is-current .deal-step-dot { box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 18%, transparent); }
-
-/* Selo de follow-up */
-.deal-followup { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, #f59e0b 16%, transparent); color: #b45309; border: 1px solid color-mix(in srgb, #f59e0b 40%, transparent); }
-
-/* Aba Conversas sem conversa: estado vazio com ação */
-.deal-conversations-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 48px 24px; min-height: 280px; }
-.deal-conversations-empty h2 { font-size: 15px; font-weight: 600; }
-.deal-conversations-empty p { max-width: 360px; font-size: 13px; color: var(--muted-foreground); }
-.deal-conversations-empty .deal-associate { width: 100%; max-width: 420px; margin-top: 8px; }

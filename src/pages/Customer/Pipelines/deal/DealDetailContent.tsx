@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, AlarmClock, Bell, CalendarPlus, Mail, MessageSquare, Pencil, Phone, Plus, StickyNote, X } from 'lucide-react';
+import { AlertCircle, AlarmClock, Bell, CalendarPlus, Check, ChevronRight, Mail, MessageSquare, Pencil, Phone, Plus, RotateCcw, StickyNote, X, XCircle } from 'lucide-react';
 import { Button } from '@evoapi/design-system';
 import { toast } from 'sonner';
 import { pipelinesService } from '@/services/pipelines';
@@ -237,6 +237,12 @@ export default function DealDetailContent({ pipelineId, dealId, seed, pipeline: 
 
   return (
     <div className="deal-modal-body" data-loaded={full || undefined}>
+      <nav className="deal-modal-crumbs" aria-label="Localização do negócio">
+        <span>{pipeline?.name || 'Pipeline'}</span>
+        {stages.find(stage => stage.id === stageId) && <><ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /><span>{stages.find(stage => stage.id === stageId)?.name}</span></>}
+        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+        <strong title={deal.title}>{getContactDisplayName(deal.title)}</strong>
+      </nav>
       <header className="deal-modal-header">
         <div className="deal-modal-identity">
           <HeaderAvatar contact={primary} name={primary?.name || deal.title} />
@@ -280,15 +286,15 @@ export default function DealDetailContent({ pipelineId, dealId, seed, pipeline: 
             <div className="deal-status-actions" role="group" aria-label="Status do negócio">
               {(deal.deal_status ?? 'open') === 'open' ? (
                 <>
-                  <button type="button" disabled={!full || statusBusy} onClick={() => void changeStatus('won')}>Marcar como ganho</button>
-                  <button type="button" disabled={!full || statusBusy} aria-expanded={lostFormOpen} onClick={() => setLostFormOpen(open => !open)}>Marcar como perdido</button>
+                  <button type="button" data-tone="won" disabled={!full || statusBusy} onClick={() => void changeStatus('won')}><Check className="h-3.5 w-3.5" aria-hidden="true" />Marcar como ganho</button>
+                  <button type="button" data-tone="lost" disabled={!full || statusBusy} aria-expanded={lostFormOpen} onClick={() => setLostFormOpen(open => !open)}><XCircle className="h-3.5 w-3.5" aria-hidden="true" />Marcar como perdido</button>
                 </>
               ) : (
                 <>
-                  <button type="button" disabled={statusBusy} onClick={() => void changeStatus('open')}>Reabrir</button>
+                  <button type="button" disabled={statusBusy} onClick={() => void changeStatus('open')}><RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />Reabrir</button>
                   {deal.deal_status === 'won'
-                    ? <button type="button" disabled={statusBusy} aria-expanded={lostFormOpen} onClick={() => setLostFormOpen(open => !open)}>Marcar como perdido</button>
-                    : <button type="button" disabled={statusBusy} onClick={() => void changeStatus('won')}>Marcar como ganho</button>}
+                    ? <button type="button" data-tone="lost" disabled={statusBusy} aria-expanded={lostFormOpen} onClick={() => setLostFormOpen(open => !open)}>Marcar como perdido</button>
+                    : <button type="button" data-tone="won" disabled={statusBusy} onClick={() => void changeStatus('won')}>Marcar como ganho</button>}
                 </>
               )}
             </div>

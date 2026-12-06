@@ -32,7 +32,7 @@ function makeDeals() {
     conversations: index % 2 ? [{ id: `conv-${index}`, display_id: index, status: 'open', contact: { id: `c-${index}`, name }, latest_message: { content: 'AULA AO VIVO COMEÇANDO AGORA', created_at: '2026-11-09T12:00:00Z' } }] : [],
     labels: index < 4 ? labels : index < 8 ? labels.slice(0, 2) : [],
     files: [],
-    history: [{ id: `h-${index}`, action: 'stage_changed', source: 'api', changes: { stage_id: { from: 'stage-1', to: 'stage-2' } }, metadata: {}, created_at: new Date().toISOString(), actor: null }],
+    history: [...(index === 1 ? [{ id: 'mv-1', action: 'stage_moved', source: 'manual', changes: { previous: 'stage-1', current: 'stage-2' }, metadata: {}, created_at: '2026-11-04T12:00:00Z', actor: { id: 'owner-2', name: 'Ana Souza' } }] : []), { id: `h-${index}`, action: 'stage_changed', source: 'api', changes: { stage_id: { from: 'stage-1', to: 'stage-2' } }, metadata: {}, created_at: new Date().toISOString(), actor: null }],
     tasks: [],
     scheduled_actions: [],
     contact_count: 1,
@@ -54,7 +54,7 @@ async function installApi(page: Page, latency = 0) {
   const stages = [
     { id: 'stage-1', name: 'Novo Lead', color: '#7c3aed' },
     { id: 'stage-2', name: 'Lead pré-qualificado', color: '#0ea5e9' },
-    { id: 'stage-3', name: 'Contato não estabelecido', color: '#16a34a' },
+    { id: 'stage-3', name: 'Contato não estabelecido', color: '#16a34a', default_activities: [{ title: '1º dia - 1ª Abordagem', task_type: 'call', priority: 'high', due_in_hours: 0 }, { title: '1º dia - 2ª Abordagem', task_type: 'email', priority: 'medium', due_in_hours: 6 }, { title: '2º dia - 3ª Abordagem', task_type: 'call', priority: 'medium', due_in_hours: 30 }] },
     { id: 'stage-4', name: 'Contato estabelecido', color: '#d97706' },
     { id: 'stage-5', name: 'Processo de marcação', color: '#db2777' },
     { id: 'stage-6', name: 'Reunião agendada', color: '#0f766e' },
@@ -84,7 +84,7 @@ async function installApi(page: Page, latency = 0) {
     if (p.endsWith('/labels')) return json(route, ok(labels.map(label => ({ id: label.id, title: label.title, color: label.color }))));
     if (p.endsWith('/available_contacts') || p.endsWith('/available_conversations')) return json(route, ok([]));
     if (/\/pipeline_items\/deal-\d+\/tasks$/.test(p)) {
-      return json(route, { success: true, data: [{ id: 't1', title: 'Finalizando informações', task_type: 'follow_up', status: 'completed', due_date: '2026-11-05T15:15:00Z', completed_at: '2026-11-06T16:48:00Z', overdue: false }, { id: 't2', title: 'Marcando horário', task_type: 'call', status: 'pending', due_date: '2026-12-05T15:15:00Z', overdue: false }], meta: { pagination: { page: 1, per_page: 25, total: 2, total_pages: 1 } } });
+      return json(route, { success: true, data: [{ id: 't1', title: 'Finalizando informações', task_type: 'follow_up', status: 'completed', due_date: '2026-11-05T15:15:00Z', completed_at: '2026-11-06T16:48:00Z', overdue: false, metadata: { stage_id: 'stage-1' } }, { id: 't2', title: 'Marcando horário', task_type: 'call', status: 'pending', due_date: '2026-12-05T15:15:00Z', overdue: false, metadata: { stage_id: 'stage-2' } }, { id: 't3', title: 'Confirmar interesse', task_type: 'follow_up', status: 'pending', due_date: '2026-12-06T15:15:00Z', overdue: false }], meta: { pagination: { page: 1, per_page: 25, total: 2, total_pages: 1 } } });
     }
     const dealMatch = p.match(/\/deals\/(deal-\d+)$/);
     if (dealMatch && method === 'GET') return json(route, ok(deals.find(deal => deal.id === dealMatch[1])));
@@ -152,8 +152,19 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(dialog).toBeVisible();
     await expect(page).toHaveURL(/\/pipelines\/pipeline-1\?deal=deal-2&tab=activities/);
     await expect(dialog.getByRole('heading', { name: /Maria Vitória/ })).toBeVisible();
-    await expect(dialog.getByRole('list', { name: 'Etapas do pipeline' })).toBeVisible();
+    await expect(dialog.getByRole('list', { name: 'Jornada do negócio' })).toBeVisible();
     await shot(page, `modal-atividades-1440-${theme}`);
+    // clicar numa etapa só seleciona: mostra o registro/previstas e o botão "Mover para cá"
+    await dialog.getByRole('button', { name: /Lead pré-qualificado, etapa atual/ }).waitFor();
+    await dialog.getByRole('button', { name: /Contato não estabelecido, ainda não percorrida/ }).click();
+    await expect(dialog.getByRole('button', { name: 'Mover para cá' })).toBeVisible();
+    await expect(dialog.getByText('1º dia - 1ª Abordagem')).toBeVisible();
+    await shot(page, `modal-etapa-futura-1440-${theme}`);
+    await expect(dialog.getByLabel('Etapa do negócio')).toHaveValue('stage-2'); // visualizar não move
+    await dialog.getByRole('button', { name: /Novo Lead, já percorrida/ }).click();
+    await expect(dialog.getByText('Registro da etapa')).toBeVisible();
+    await shot(page, `modal-etapa-anterior-1440-${theme}`);
+    await dialog.getByRole('button', { name: /Lead pré-qualificado, etapa atual/ }).click();
 
     const tabs = dialog.getByRole('navigation', { name: 'Seções do negócio' });
     for (const [tab, marker, file] of [['Contatos', 'Campos de contato', 'contato'], ['Negócio', 'Campos de negócio', 'negocio'], ['Conversas', 'Sessões de conversa', 'conversas'], ['Arquivos', 'Arquivos do negócio', 'arquivos'], ['Histórico', 'Histórico do negócio', 'historico']] as const) {
@@ -223,7 +234,7 @@ test('modal no celular (390) vira tela cheia sem overflow', async ({ page }) => 
   const box = await dialog.boundingBox();
   expect(box!.width).toBeGreaterThanOrEqual(388);
   expect(box!.height).toBeGreaterThanOrEqual(840);
-  await expect(dialog.getByRole('list', { name: 'Etapas do pipeline' })).toBeVisible();
+  await expect(dialog.getByRole('list', { name: 'Jornada do negócio' })).toBeVisible();
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   expect(await overflow()).toBe(false);
   await shot(page, 'modal-atividades-390-light');
@@ -253,7 +264,7 @@ test('velocidade: casca imediata com dados do cartão e conteúdo cacheado pelo 
   await card.getByRole('button', { name: 'Beatriz dos Santos', exact: true }).click();
   await expect(page.getByRole('dialog').getByRole('heading', { name: /Beatriz dos Santos/ })).toBeVisible();
   const shell = Math.round(await page.evaluate(() => { const t = (window as unknown as { __t: { click: number; shell: number } }).__t; return t.shell - t.click; }));
-  await expect(page.getByRole('list', { name: 'Etapas do pipeline' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Jornada do negócio' })).toBeVisible();
   await page.keyboard.press('Escape');
   // com hover: prefetch ao passar o mouse → conteúdo completo logo após o clique
   const other = page.locator('[data-deal-id="deal-6"]');
@@ -261,7 +272,7 @@ test('velocidade: casca imediata com dados do cartão e conteúdo cacheado pelo 
   await page.waitForTimeout(900);
   const t1 = Date.now();
   await other.getByRole('button', { name: 'Denise Santos Girard', exact: true }).click();
-  await expect(page.getByRole('list', { name: 'Etapas do pipeline' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Jornada do negócio' })).toBeVisible();
   const full = Date.now() - t1;
   console.log(`[timing] casca (clique→cabeçalho pintado)=${shell}ms; conteúdo completo com prefetch (clique→etapas)=${full}ms; latência simulada do negócio=400ms`);
   const strict = !!process.env.E2E_PROD; // build de produção; o dev server (Vite) é mais lento
