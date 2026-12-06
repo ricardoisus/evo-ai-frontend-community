@@ -100,7 +100,16 @@ export interface SenderWithAllFields {
   [key: string]: unknown;
 }
 
+export interface StageDefaultActivity {
+  title: string;
+  description?: string | null;
+  task_type: 'call' | 'email' | 'meeting' | 'follow_up' | 'note' | 'other';
+  priority: 'low' | 'medium' | 'high' | 'urgent';
+  due_in_hours: number;
+}
+
 export interface PipelineStage {
+  default_activities?: StageDefaultActivity[];
   id: string;
   name: string;
   description?: string;
@@ -124,6 +133,8 @@ export interface PipelineStage {
 }
 
 export interface Pipeline {
+  follow_up_enabled?: boolean;
+  follow_up_hours?: number;
   card_configuration?: CardConfiguration | Record<string, never>;
   card_configuration_revision?: number;
   card_field_definitions?: CardFieldDefinition[];
@@ -200,6 +211,8 @@ export interface CreatePipelineData {
   is_active?: boolean;
   stages?: PipelineStage[];
   team_ids?: string[];
+  follow_up_enabled?: boolean;
+  follow_up_hours?: number;
 }
 
 export interface UpdatePipelineData extends Partial<CreatePipelineData> {
@@ -288,6 +301,8 @@ export type DealStatus = 'open' | 'won' | 'lost';
 export type DealStatusFilter = DealStatus | 'all';
 
 export interface PipelineItem {
+  needs_follow_up?: boolean;
+  follow_up_flagged_at?: string | null;
   deal_status?: DealStatus;
   lost_reason?: string | null;
   closed_by_id?: string | null;

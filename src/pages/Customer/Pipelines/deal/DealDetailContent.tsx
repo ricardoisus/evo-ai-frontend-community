@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, Bell, CalendarPlus, Mail, MessageSquare, Pencil, Phone, Plus, StickyNote, X } from 'lucide-react';
+import { AlertCircle, AlarmClock, Bell, CalendarPlus, Mail, MessageSquare, Pencil, Phone, Plus, StickyNote, X } from 'lucide-react';
 import { Button } from '@evoapi/design-system';
 import { toast } from 'sonner';
 import { pipelinesService } from '@/services/pipelines';
@@ -345,6 +345,11 @@ export default function DealDetailContent({ pipelineId, dealId, seed, pipeline: 
           {quickActions}
         </div>
         <div className="deal-modal-tags">
+          {deal.needs_follow_up && (
+            <span className="deal-followup" title="Sem interação além do prazo de follow-up do pipeline">
+              <AlarmClock className="h-3.5 w-3.5" aria-hidden="true" />Follow-up necessário
+            </span>
+          )}
           {(deal.labels || []).map(label => {
             const color = label.color || '#1f93ff';
             return (

@@ -53,6 +53,8 @@ export default function EditPipelineModal({
     pipeline_type: pipeline.pipeline_type,
     visibility: pipeline.visibility,
     is_active: pipeline.is_active,
+    follow_up_enabled: pipeline.follow_up_enabled ?? true,
+    follow_up_hours: pipeline.follow_up_hours ?? 18,
   });
   const [teamIds, setTeamIds] = useState<string[]>(pipeline.team_ids || []);
   const [teams, setTeams] = useState<Team[]>([]);
@@ -67,6 +69,8 @@ export default function EditPipelineModal({
       pipeline_type: pipeline.pipeline_type,
       visibility: pipeline.visibility,
       is_active: pipeline.is_active,
+      follow_up_enabled: pipeline.follow_up_enabled ?? true,
+      follow_up_hours: pipeline.follow_up_hours ?? 18,
     });
     setTeamIds(pipeline.team_ids || []);
     // Load attributes array from custom_fields.attributes
@@ -240,6 +244,34 @@ export default function EditPipelineModal({
                   <SelectItem value="team">{t('editPipeline.visibilityOptions.team')}</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+
+            {/* Follow-up: sinaliza negócios parados */}
+            <div className="grid gap-2 rounded-lg border border-border p-3">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={formData.follow_up_enabled ?? true}
+                  disabled={loading}
+                  onChange={event => setFormData({ ...formData, follow_up_enabled: event.target.checked })}
+                />
+                Sinalizar negócios que precisam de follow-up
+              </label>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                Sem interação há mais de
+                <Input
+                  aria-label="Horas sem interação para follow-up"
+                  className="w-20"
+                  type="number"
+                  min={1}
+                  max={720}
+                  value={formData.follow_up_hours ?? 18}
+                  disabled={loading || !(formData.follow_up_enabled ?? true)}
+                  onChange={event => setFormData({ ...formData, follow_up_hours: Math.min(720, Math.max(1, Number(event.target.value) || 18)) })}
+                />
+                horas
+              </div>
+              <p className="text-xs text-muted-foreground">O cartão ganha o selo “Follow-up” no kanban e entra na contagem do dashboard.</p>
             </div>
 
             {/* Team Selection - conditional on visibility === 'team' */}

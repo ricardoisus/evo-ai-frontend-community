@@ -68,6 +68,7 @@ import { configurationFor, nativeFields, stageTotal } from './cardConfiguration'
 import { invalidateDeal, prefetchDeal } from './deal/dealCache';
 import { isDealTab, type DealTabId } from './deal/dealContext';
 import type { Deal, DealConversationSummary } from '@/types/analytics';
+import type { StageDefaultActivity } from '@/types/analytics/pipelines';
 import { usePermissions } from '@/contexts/PermissionsContext';
 
 // O modal é um chunk à parte, carregado sob demanda. Guardamos o componente já resolvido em estado
@@ -817,6 +818,7 @@ export default function PipelineKanban() {
     stage_type: string;
     automation_rules?: { description?: string };
     custom_fields?: Record<string, unknown>;
+    default_activities?: StageDefaultActivity[];
   }) => {
     if (!stageToEdit || !pipelineId) return;
 
@@ -828,6 +830,7 @@ export default function PipelineKanban() {
         stage_type: data.stage_type,
         automation_rules: data.automation_rules,
         custom_fields: data.custom_fields,
+        default_activities: data.default_activities,
       });
       toast.success(t('kanban.messages.stageUpdated'));
       setShowEditStageModal(false);

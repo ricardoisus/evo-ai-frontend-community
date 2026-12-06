@@ -25,7 +25,7 @@ const STATUS_LABEL: Record<PipelineTask['status'], string> = {
   overdue: 'Com atraso',
 };
 
-function Stepper({ stages, current, ownerName, ownerAvatar }: { stages: Array<{ id: string; name: string }>; current: number; ownerName?: string; ownerAvatar?: string }) {
+function Stepper({ stages, current, ownerName, ownerAvatar, onSelect, disabled }: { stages: Array<{ id: string; name: string }>; current: number; ownerName?: string; ownerAvatar?: string; onSelect?: (stageId: string) => void; disabled?: boolean }) {
   const ref = useRef<HTMLOListElement>(null);
   useEffect(() => {
     // Centraliza a etapa atual rolando só a lista (scrollIntoView também rolaria o quadro sob o modal).
@@ -45,8 +45,17 @@ function Stepper({ stages, current, ownerName, ownerAvatar }: { stages: Array<{ 
           const state = index < current ? 'done' : index === current ? 'current' : 'todo';
           return (
             <li key={stage.id} className={`deal-step is-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
-              <span className="deal-step-dot" aria-hidden="true">{state === 'done' ? <Check className="h-4 w-4" /> : index + 1}</span>
-              <span className="deal-step-name" title={stage.name}>{stage.name}</span>
+              <button
+                type="button"
+                className="deal-step-button"
+                disabled={disabled || state === 'current'}
+                aria-label={state === 'current' ? `Etapa atual: ${stage.name}` : `Mover para ${stage.name}`}
+                title={state === 'current' ? 'Etapa atual' : `Mover para ${stage.name}`}
+                onClick={() => onSelect?.(stage.id)}
+              >
+                <span className="deal-step-dot" aria-hidden="true">{state === 'done' ? <Check className="h-4 w-4" /> : index + 1}</span>
+                <span className="deal-step-name">{stage.name}</span>
+              </button>
               {state === 'current' && (
                 ownerAvatar ? <img className="deal-step-owner" src={ownerAvatar} alt="" /> : <span className="deal-step-owner" style={getContactAvatarStyle(ownerName)} aria-hidden="true">{getContactInitials(ownerName) || '·'}</span>
               )}
@@ -64,7 +73,7 @@ function Stepper({ stages, current, ownerName, ownerAvatar }: { stages: Array<{ 
   );
 }
 
-export default function ActivitiesTab({ deal, pipeline, pipelineId, setTab, primary }: DealTabProps) {
+export default function ActivitiesTab({ deal, pipeline, pipelineId, setTab, primary, patchDeal }: DealTabProps) {
   const [tasks, setTasks] = useState<PipelineTask[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -143,7 +152,17 @@ export default function ActivitiesTab({ deal, pipeline, pipelineId, setTab, prim
 
   return (
     <div className="deal-activities">
-      {stages.length > 0 && <Stepper stages={stages} current={currentIndex} ownerName={owner?.name} ownerAvatar={owner?.avatar_url} />}
+      {stages.length > 0 && <Stepper
+        stages={stages}
+        current={currentIndex}
+        ownerName={owner?.name}
+        ownerAvatar={owner?.avatar_url}
+        disabled={(deal.deal_status ?? 'open') !== 'open'}
+        onSelect={async stage => {
+          const ok = await patchDeal({ pipeline_stage_id: stage }, { pipeline_stage_id: stage, stage_id: stage });
+          if (ok) toast.success(`Movido para ${stages.find(item => item.id === stage)?.name ?? 'a nova etapa'}.`);
+        }}
+      />}
       <div className="deal-activities-split">
         <section className="deal-activities-list" aria-label="Próximas atividades">
           <header>

@@ -130,7 +130,7 @@ export function InlineField({ field }: { field: FieldDef }) {
 }
 
 export default function FieldList({ title, icon, groups, emptyText = 'Nenhum campo disponível.' }: { title: string; icon?: React.ReactNode; groups: FieldGroup[]; emptyText?: string }) {
-  const [active, setActive] = useState<string>(groups[0]?.id || 'filled');
+  const [active, setActive] = useState<string>('filled');
   const [query, setQuery] = useState('');
   const filled = useMemo(() => groups.flatMap(group => group.fields.filter(field => field.value.trim() !== '')), [groups]);
   const normalized = query.trim().toLocaleLowerCase();
