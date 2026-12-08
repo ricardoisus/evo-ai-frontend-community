@@ -73,6 +73,8 @@ function Screen({ canUpdate }: { canUpdate: boolean }) {
         {inboxes.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
       </select></label>}
     {settings && draft && <>
+      {settings.entries_paused && <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
+        Os textos agora são do Typebot: uma automação substitui esta triagem para novas conversas. As conversas já em andamento terminam aqui, com os textos abaixo.</div>}
       <div className="flex items-center justify-between rounded-lg border p-4">
         <div>
           <strong>{settings.enabled ? 'Automação ligada' : 'Automação desligada'}</strong>

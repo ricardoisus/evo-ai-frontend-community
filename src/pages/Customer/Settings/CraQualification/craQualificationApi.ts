@@ -9,7 +9,7 @@ export type Stats = {
   by_state: Record<string, number>; by_step: Record<string, number>;
 };
 export type Settings = {
-  inbox_id: string; enabled: boolean; since: string | null; texts: Texts; defaults: Texts; max_length: number; stats: Stats;
+  inbox_id: string; enabled: boolean; entries_paused?: boolean; since: string | null; texts: Texts; defaults: Texts; max_length: number; stats: Stats;
 };
 
 export const craQualificationApi = {

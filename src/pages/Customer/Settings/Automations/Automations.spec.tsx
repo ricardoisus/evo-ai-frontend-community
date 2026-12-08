@@ -64,3 +64,19 @@ it('blocks non administrators', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('administradores');
   expect(automationsApi.list).not.toHaveBeenCalled();
 });
+
+it('shows_the_replace_option_only_for_the_cra_inbox', async () => {
+  vi.mocked(automationsApi.list).mockResolvedValue({ automations: [base], existing: [] });
+  const { unmount } = render(<Automations />);
+  fireEvent.click(await screen.findByRole('button', { name: /Abrir/ }));
+  await screen.findByRole('button', { name: /Ativar/ });
+  expect(screen.queryByText(/Substitui a triagem fixa da CRA/)).not.toBeInTheDocument();
+  unmount();
+  vi.mocked(automationsApi.list).mockResolvedValue({ automations: [{ ...base, cra_triage: { entries_paused: false, open_sessions: 2 } }], existing: [] });
+  vi.mocked(automationsApi.act).mockResolvedValue(base);
+  render(<Automations />);
+  fireEvent.click(await screen.findByRole('button', { name: /Abrir/ }));
+  fireEvent.click(await screen.findByLabelText(/Substitui a triagem fixa da CRA/));
+  fireEvent.click(screen.getByRole('button', { name: /Ativar/ }));
+  await waitFor(() => expect(automationsApi.act).toHaveBeenCalledWith(expect.anything(), 'activate', { replace_cra_triage: true }));
+});
