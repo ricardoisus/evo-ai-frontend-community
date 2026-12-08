@@ -1,0 +1,38 @@
+import api from '@/services/core/api';
+import { extractData } from '@/utils/apiHelpers';
+
+export type TriggerKind = 'ad' | 'first_message' | 'keyword';
+export type Status = 'draft' | 'test' | 'active' | 'paused';
+export type Outcome = 'qualificado' | 'nao_qualificado' | 'humano';
+export type ActionItem = { type: string; stage_id?: string; labels?: string[] };
+export type Actions = Partial<Record<Outcome, ActionItem[]>>;
+
+export type Automation = {
+  id: string; name: string; client: string | null; inbox_id: string; inbox_name: string | null; channel_type: string | null;
+  trigger: { kind?: TriggerKind; keywords?: string[] }; priority: number; typebot_public_id: string | null; actions: Actions;
+  wait_seconds: number; expiry_seconds: number; ai_handoff: boolean; test_numbers: string[]; status: Status;
+  activated_at: string | null; lock_version: number; overlap: string[]; locked_fields: string[];
+  stats: { open: number; done: number; human: number; stuck: number };
+};
+export type ExistingFlow = { kind: string; name: string; inbox_id: string; inbox_name: string; enabled: boolean; editable: boolean };
+export type InboxOption = { id: string; name: string; channel_type: string; note: string | null };
+export type SessionRow = {
+  id: string; conversation_id: string; state: string; result: string | null; answers_count: number; typed: boolean;
+  created_at: string; updated_at: string; expires_at: string | null;
+};
+export type Input = Partial<Pick<Automation, 'name' | 'client' | 'inbox_id' | 'trigger' | 'priority' | 'typebot_public_id' | 'actions'
+  | 'wait_seconds' | 'expiry_seconds' | 'ai_handoff' | 'test_numbers'>>;
+export type Action = 'activate' | 'test' | 'pause' | 'duplicate';
+
+export const automationsApi = {
+  list: async () => extractData<{ automations: Automation[]; existing: ExistingFlow[] }>(await api.get('/automations')),
+  inboxes: async () => extractData<InboxOption[]>(await api.get('/automations/inboxes')),
+  save: async (input: Input, automation?: Automation) =>
+    extractData<Automation>(automation
+      ? await api.patch(`/automations/${automation.id}`, { ...input, lock_version: automation.lock_version })
+      : await api.post('/automations', input)),
+  act: async (automation: Automation, action: Action) =>
+    extractData<Automation>(await api.post(`/automations/${automation.id}/${action}`)),
+  remove: async (automation: Automation) => api.delete(`/automations/${automation.id}`),
+  sessions: async (automation: Automation) => extractData<SessionRow[]>(await api.get(`/automations/${automation.id}/sessions`)),
+};

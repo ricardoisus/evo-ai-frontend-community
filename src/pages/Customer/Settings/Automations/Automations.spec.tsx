@@ -1,0 +1,66 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import Automations from './Automations';
+import { automationsApi, type Automation } from './automationsApi';
+
+let role = 'administrator';
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { role: { key: role } } }) }));
+vi.mock('@/contexts/PermissionsContext', () => ({ usePermissions: () => ({ isReady: true, can: () => true }) }));
+vi.mock('./automationsApi', () => ({
+  automationsApi: { list: vi.fn(), inboxes: vi.fn(), save: vi.fn(), act: vi.fn(), remove: vi.fn(), sessions: vi.fn() },
+}));
+
+const base: Automation = {
+  id: 'a1', name: 'Triagem CRA', client: 'cra', inbox_id: 'i1', inbox_name: 'CRA WhatsApp', channel_type: 'Channel::Whatsapp',
+  trigger: { kind: 'ad' }, priority: 100, typebot_public_id: 'pub-1', actions: {}, wait_seconds: 600, expiry_seconds: 86400,
+  ai_handoff: false, test_numbers: [], status: 'draft', activated_at: null, lock_version: 0, overlap: [], locked_fields: [],
+  stats: { open: 0, done: 2, human: 1, stuck: 0 },
+};
+
+beforeEach(() => {
+  role = 'administrator';
+  vi.mocked(automationsApi.inboxes).mockResolvedValue([{ id: 'i1', name: 'CRA WhatsApp', channel_type: 'Channel::Whatsapp', note: null }]);
+  vi.mocked(automationsApi.list).mockResolvedValue({ automations: [base], existing: [] });
+  vi.mocked(automationsApi.sessions).mockResolvedValue([]);
+});
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+it('lists automations with status, counts and overlap warning', async () => {
+  vi.mocked(automationsApi.list).mockResolvedValue({
+    automations: [{ ...base, status: 'active', overlap: ['a2'], stats: { open: 3, done: 2, human: 1, stuck: 1 } }],
+    existing: [{ kind: 'cra_triage', name: 'Triagem de anúncios (CRA)', inbox_id: 'i1', inbox_name: 'CRA WhatsApp', enabled: true, editable: false }],
+  });
+  render(<Automations />);
+  expect(await screen.findByText('Ativa')).toBeInTheDocument();
+  expect(screen.getByText(/3 abertas/)).toBeInTheDocument();
+  expect(screen.getByText(/Sobreposição/)).toBeInTheDocument();
+  expect(screen.getByText(/sessão\(ões\) parada/)).toBeInTheDocument();
+  expect(screen.getByText('Triagem de anúncios (CRA)')).toBeInTheDocument();
+});
+
+it('shows the server error when activation is refused', async () => {
+  vi.mocked(automationsApi.act).mockRejectedValue({ response: { data: { error: { message: 'Fluxo do Typebot obrigatório' } } } });
+  render(<Automations />);
+  fireEvent.click(await screen.findByRole('button', { name: /Abrir/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Ativar/ }));
+  await waitFor(() => expect(automationsApi.act).toHaveBeenCalledWith(base, 'activate'));
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+});
+
+it('disables behavior fields on an active automation', async () => {
+  const locked = ['inbox_id', 'trigger', 'typebot_public_id', 'actions', 'wait_seconds', 'expiry_seconds', 'ai_handoff'];
+  vi.mocked(automationsApi.list).mockResolvedValue({ automations: [{ ...base, status: 'active', locked_fields: locked }], existing: [] });
+  render(<Automations />);
+  fireEvent.click(await screen.findByRole('button', { name: /Abrir/ }));
+  expect(await screen.findByLabelText(/Fluxo do Typebot/)).toBeDisabled();
+  expect(screen.getByLabelText('Nome')).not.toBeDisabled();
+});
+
+it('blocks non administrators', async () => {
+  role = 'agent';
+  render(<Automations />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('administradores');
+  expect(automationsApi.list).not.toHaveBeenCalled();
+});
