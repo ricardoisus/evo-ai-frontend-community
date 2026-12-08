@@ -120,7 +120,14 @@ function Editor({ automation, inboxes, permissions, onClose, onChange, onDeleted
     event.preventDefault();
     void run(() => automationsApi.save(form, automation));
   }
-  const act = (action: Action) => automation && run(() => automationsApi.act(automation, action));
+  const [replaceTriage, setReplaceTriage] = useState(false);
+  const [resumeTriage, setResumeTriage] = useState(false);
+  const triage = automation?.cra_triage;
+  const act = (action: Action) => automation && run(() => {
+    if (action === 'activate' && triage && replaceTriage) return automationsApi.act(automation, action, { replace_cra_triage: true });
+    if (action === 'pause' && triage && resumeTriage) return automationsApi.act(automation, action, { resume_cra_triage: true });
+    return automationsApi.act(automation, action);
+  });
   const labelsOf = (key: Outcome) => (form.actions?.[key] || []).find(item => item.type === 'add_labels')?.labels?.join(', ') || '';
   const handoff = (key: Outcome) => (form.actions?.[key] || []).some(item => item.type === 'handoff_human');
   function setOutcome(key: Outcome, labels: string, human: boolean) {
@@ -181,6 +188,10 @@ function Editor({ automation, inboxes, permissions, onClose, onChange, onDeleted
         <button className="ig-primary" type="submit" disabled={busy}>Salvar</button>
       </div>}
     </form>
+    {automation && permissions.update && triage && automation.status !== 'active' && !triage.entries_paused && <label className="automations-wide">
+      <span><input type="checkbox" checked={replaceTriage} onChange={e => setReplaceTriage(e.target.checked)} /> Substitui a triagem fixa da CRA (pausa novas entradas dela; as conversas em andamento terminam nela)</span></label>}
+    {automation && permissions.update && triage && ['active', 'test'].includes(automation.status) && triage.entries_paused && <label className="automations-wide">
+      <span><input type="checkbox" checked={resumeTriage} onChange={e => setResumeTriage(e.target.checked)} /> Religar a triagem fixa da CRA ao pausar</span></label>}
     {automation && permissions.update && <div className="automations-actions">
       {automation.status !== 'active' && <button disabled={busy} onClick={() => void act('activate')}><Play size={15} /> Ativar</button>}
       {['draft', 'paused'].includes(automation.status) && <button disabled={busy} onClick={() => void act('test')}>Testar</button>}

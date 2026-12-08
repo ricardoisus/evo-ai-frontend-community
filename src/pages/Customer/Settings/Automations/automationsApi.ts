@@ -13,6 +13,7 @@ export type Automation = {
   wait_seconds: number; expiry_seconds: number; ai_handoff: boolean; test_numbers: string[]; status: Status;
   activated_at: string | null; lock_version: number; overlap: string[]; locked_fields: string[];
   stats: { open: number; done: number; human: number; stuck: number };
+  cra_triage?: { entries_paused: boolean; open_sessions: number } | null;
 };
 export type ExistingFlow = { kind: string; name: string; inbox_id: string; inbox_name: string; enabled: boolean; editable: boolean };
 export type InboxOption = { id: string; name: string; channel_type: string; note: string | null };
@@ -31,8 +32,8 @@ export const automationsApi = {
     extractData<Automation>(automation
       ? await api.patch(`/automations/${automation.id}`, { ...input, lock_version: automation.lock_version })
       : await api.post('/automations', input)),
-  act: async (automation: Automation, action: Action) =>
-    extractData<Automation>(await api.post(`/automations/${automation.id}/${action}`)),
+  act: async (automation: Automation, action: Action, options?: { replace_cra_triage?: boolean; resume_cra_triage?: boolean }) =>
+    extractData<Automation>(await api.post(`/automations/${automation.id}/${action}`, options)),
   remove: async (automation: Automation) => api.delete(`/automations/${automation.id}`),
   sessions: async (automation: Automation) => extractData<SessionRow[]>(await api.get(`/automations/${automation.id}/sessions`)),
 };
