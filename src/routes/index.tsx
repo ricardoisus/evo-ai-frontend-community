@@ -44,6 +44,7 @@ import ScheduledActions from '@/pages/Customer/Contacts/ScheduledActions';
 import { Channels, ChannelSettings, NewChannel } from '@/pages/Customer/Channels';
 const CraQualification = React.lazy(() => import('@/pages/Customer/Settings/CraQualification/CraQualification'));
 const WhatsappTracking = React.lazy(() => import('@/pages/Customer/Settings/WhatsappTracking/WhatsappTracking'));
+const Automations = React.lazy(() => import('@/pages/Customer/Settings/Automations/Automations'));
 const ChatPage = React.lazy(() => import('@/pages/Customer/Chat/ChatPage'));
 
 import Automation from '../pages/Customer/Automation';
@@ -569,6 +570,7 @@ const AppRouter = () => {
           /> */}
 
           <Route path="/settings/whatsapp-tracking" element={<PrivateRoute><CustomerRoute><MainLayout><PermissionRoute resource="automation_rules" action="read"><WhatsappTracking /></PermissionRoute></MainLayout></CustomerRoute></PrivateRoute>} />
+          <Route path="/settings/automations" element={<PrivateRoute><CustomerRoute><MainLayout><PermissionRoute resource="automation_rules" action="read"><Automations /></PermissionRoute></MainLayout></CustomerRoute></PrivateRoute>} />
           <Route path="/settings/cra-qualification" element={<PrivateRoute><CustomerRoute><MainLayout><PermissionRoute resource="automation_rules" action="read"><CraQualification /></PermissionRoute></MainLayout></CustomerRoute></PrivateRoute>} />
           <Route path="/settings/lead-automations" element={<PrivateRoute><CustomerRoute><MainLayout><PermissionRoute resource="automation_rules" action="read"><LeadAutomations /></PermissionRoute></MainLayout></CustomerRoute></PrivateRoute>} />
           {/* Segments (settings subroute) */}

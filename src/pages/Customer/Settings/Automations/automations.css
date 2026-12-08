@@ -1,0 +1,55 @@
+.automations-screen {
+  --automations-accent: #6951cd;
+}
+.automations-screen h2 {
+  font-size: 20px;
+  font-weight: 650;
+}
+.automations-screen h3 {
+  font-size: 16px;
+  font-weight: 650;
+}
+.automations-head,
+.automations-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.automations-actions {
+  justify-content: flex-start;
+}
+.automations-warning {
+  color: #9a5b00;
+  margin: 6px 0;
+}
+.automations-form {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  margin-bottom: 18px;
+}
+.automations-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.automations-form .automations-wide {
+  grid-column: 1 / -1;
+}
+.automations-readonly {
+  opacity: 0.85;
+}
+.automations-history table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.automations-history th,
+.automations-history td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border, #dce1e9);
+}
