@@ -63,6 +63,10 @@ export const FONTE: Record<string, string> = {
 
 export const ACTION_LABEL: Record<string, string> = {
   parado: 'Pausado',
+  pausado: 'Pausado',
+  desligado: 'Desligado nesta caixa',
+  ocupado: 'Outro passo em andamento',
+  ja_abordado: 'Contato já abordado',
   fora_do_horario: 'Fora do horário',
   aguardando_intervalo: 'Aguardando intervalo entre envios',
   nada_a_fazer: 'Nada a fazer',
