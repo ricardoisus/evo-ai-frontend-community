@@ -116,7 +116,11 @@ const ConversationActionsDropdown: React.FC<ConversationActionsDropdownProps> = 
       } catch (error) {
         if ((error as { response?: { status?: number } }).response?.status !== 404) throw error;
       }
-      if (managed) {
+      if (managed?.native) {
+        // agente nativo: tira a etiqueta ia-desativada (se houver) e devolve como antes
+        if (managed.paused) await controlIA(conversation.id, 'resume', managed.version, false);
+        await conversations.returnConversationToBot(conversation.id, onFilterReload);
+      } else if (managed) {
         const assigned = !!conversation.assignee_id;
         if (
           assigned &&

@@ -14,7 +14,7 @@ vi.mock('./socialSellingApi', () => ({
   socialSellingApi: {
     inboxes: vi.fn(), overview: vi.fn(), saveSettings: vi.fn(), pause: vi.fn(), resume: vi.fn(), run: vi.fn(),
     prospects: vi.fn(), prospect: vi.fn(), addProspects: vi.fn(), updateProspect: vi.fn(), action: vi.fn(), remove: vi.fn(),
-    lost: vi.fn(), connection: vi.fn(), confirmConnection: vi.fn(), syncFollowers: vi.fn(), checkOpening: vi.fn(), sendNow: vi.fn(),
+    lost: vi.fn(), connection: vi.fn(), confirmConnection: vi.fn(), syncFollowers: vi.fn(), syncDirect: vi.fn(), checkOpening: vi.fn(), sendNow: vi.fn(),
   },
 }));
 
@@ -121,6 +121,30 @@ it('shows the connected account card and its actions', async () => {
   await waitFor(() => expect(socialSellingApi.syncFollowers).toHaveBeenCalledWith('ig'));
   fireEvent.click(screen.getByRole('button', { name: /Já resolvi, retomar/ }));
   await waitFor(() => expect(socialSellingApi.confirmConnection).toHaveBeenCalledWith('ig'));
+});
+
+it('shows the Direct conversations read and filters "conversa em andamento"', async () => {
+  const direct = {
+    enabled: true, running: false, fresh: true, total_known: 33, last_read_at: '2026-12-10T12:00:00Z', last_result: 'lido', marked: 2,
+  };
+  vi.mocked(socialSellingApi.overview).mockResolvedValue({
+    ...overview,
+    stats: { ...overview.stats, by_situation: { ...overview.stats.by_situation, conversa_existente: 2 } },
+    connection: { ...connection, direct_sync: direct },
+  });
+  vi.mocked(socialSellingApi.syncDirect).mockResolvedValue({ ...connection, direct_sync: { ...direct, running: true } });
+  renderPage();
+  const card = await screen.findByRole('region', { name: 'Conta conectada' });
+  expect(card).toHaveTextContent('33 conversas conhecidas');
+  expect(card).toHaveTextContent('Lista completa');
+  expect(card).toHaveTextContent('2 tirados da fila (conversa em andamento)');
+  fireEvent.click(screen.getByRole('button', { name: /Ler conversas do Direct/ }));
+  await waitFor(() => expect(socialSellingApi.syncDirect).toHaveBeenCalledWith('ig'));
+
+  fireEvent.click(screen.getByRole('button', { name: /Conversa em andamento/ }));
+  await waitFor(() => expect(socialSellingApi.prospects).toHaveBeenLastCalledWith('ig', expect.objectContaining({
+    situation: 'conversa_existente',
+  })));
 });
 
 it('asks to set up the browser when the gateway is not configured', async () => {

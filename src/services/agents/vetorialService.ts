@@ -130,6 +130,9 @@ export interface ConversationIA {
   eligible: boolean;
   mode: Mode;
   health: string;
+  /** Agente nativo da caixa (sem implantação Vetorial): desligar = etiqueta ia-desativada. */
+  native?: boolean;
+  label?: string;
 }
 export async function conversationIA(id: string): Promise<ConversationIA> {
   return (await api.get(`/conversations/${id}/vetorial_ia`)).data.data;

@@ -3,11 +3,12 @@ import { extractData } from '@/utils/apiHelpers';
 
 export type ProspectStatus =
   | 'pendente_triagem' | 'triado' | 'nao_abordar' | 'abordagem_manual' | 'verificando_envio' | 'abordado' | 'respondeu'
-  | 'ganho' | 'perdido' | 'sem_janela' | 'ia_desativada' | 'pulado' | 'erro';
+  | 'ganho' | 'perdido' | 'sem_janela' | 'ia_desativada' | 'pulado' | 'erro' | 'conversa_existente';
 
 export type Origin = 'novo_seguidor' | 'seguidor_existente' | 'lista' | 'manual' | 'teste';
 
-export type Situation = 'fila' | 'manual' | 'abordados' | 'conversando' | 'ganhos' | 'perdidos' | 'outros';
+export type Situation =
+  | 'fila' | 'manual' | 'abordados' | 'conversando' | 'conversa_existente' | 'ganhos' | 'perdidos' | 'outros';
 
 export type OpeningChannel = 'api' | 'navegador' | 'manual';
 
@@ -115,6 +116,23 @@ export type Connection = {
     partial_reason?: FollowerPartialReason | string | null;
     partial_count?: number | null;
   };
+  /** Conversas que já existem no Direct (quem já conversa nunca recebe primeira mensagem). */
+  direct_sync?: {
+    enabled: boolean;
+    running: boolean;
+    fresh: boolean;
+    last_read_at?: string | null;
+    last_complete_at?: string | null;
+    count?: number | null;
+    complete?: boolean | null;
+    motivo?: string | null;
+    marked?: number | null;
+    total_known?: number | null;
+    last_result?: string | null;
+    last_error?: string | null;
+    last_error_at?: string | null;
+    next_at?: string | null;
+  };
 };
 
 export type Overview = { settings: Settings; health: Health; stats: Stats; connection?: Connection };
@@ -190,6 +208,7 @@ export const socialSellingApi = {
   connection: async (inbox: string) => extractData<Connection>(await api.get(`${root(inbox)}/connection`)),
   confirmConnection: async (inbox: string) => extractData<Connection>(await api.post(`${root(inbox)}/connection/confirm`)),
   syncFollowers: async (inbox: string) => extractData<Connection>(await api.post(`${root(inbox)}/followers/sync`)),
+  syncDirect: async (inbox: string) => extractData<Connection>(await api.post(`${root(inbox)}/direct/sync`)),
   checkOpening: async (inbox: string, id: string, sent: boolean) =>
     extractData<Prospect>(await api.post(`${root(inbox)}/prospects/${id}/check_opening`, { sent })),
   /** Envia a abertura agora; meta.result.action = "abertura_agendada" quando sai pelo navegador em segundo plano. */

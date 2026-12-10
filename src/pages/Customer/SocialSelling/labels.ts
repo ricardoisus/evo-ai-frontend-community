@@ -18,10 +18,15 @@ export const STATUS: Record<ProspectStatus, { label: string; hint: string; tone:
   ia_desativada: { label: 'IA desativada', hint: 'Um humano assume; remova a etiqueta ia-desativada para reativar.', tone: 'danger' },
   pulado: { label: 'Pulado', hint: 'Removido da fila manualmente.', tone: 'muted' },
   erro: { label: 'Erro', hint: 'O envio falhou; veja o código.', tone: 'danger' },
+  conversa_existente: {
+    label: 'Conversa em andamento',
+    hint: 'Já conversa com a conta (Direct ou Evo): nenhuma primeira mensagem; o agente segue com o histórico.',
+    tone: 'progress',
+  },
 };
 
 export const STATUS_ORDER: ProspectStatus[] = [
-  'pendente_triagem', 'triado', 'abordagem_manual', 'verificando_envio', 'abordado', 'respondeu', 'ganho',
+  'pendente_triagem', 'triado', 'abordagem_manual', 'verificando_envio', 'abordado', 'respondeu', 'conversa_existente', 'ganho',
   'perdido', 'sem_janela', 'ia_desativada', 'nao_abordar', 'pulado', 'erro',
 ];
 
@@ -55,12 +60,29 @@ export const SITUATION: Record<Situation, { label: string; hint: string }> = {
   manual: { label: 'Enviar à mão', hint: 'A abertura precisa ser enviada por você no Instagram.' },
   abordados: { label: 'Aguardando resposta', hint: 'Abertura enviada; a pessoa ainda não respondeu.' },
   conversando: { label: 'Em conversa', hint: 'A pessoa respondeu e a IA conduz a conversa.' },
+  conversa_existente: {
+    label: 'Conversa em andamento',
+    hint: 'Já conversavam antes (Direct ou Evo): sem primeira mensagem; o agente segue com o histórico.',
+  },
   ganhos: { label: 'Passaram o contato', hint: 'Lead entregue ao time comercial.' },
   perdidos: { label: 'Perdidos', hint: 'Fora do perfil ou perdidos depois.' },
   outros: { label: 'Outros', hint: 'Pulados, com erro ou com a IA desligada.' },
 };
 
-export const SITUATION_ORDER: Situation[] = ['fila', 'manual', 'abordados', 'conversando', 'ganhos', 'perdidos', 'outros'];
+export const SITUATION_ORDER: Situation[] = [
+  'fila', 'manual', 'abordados', 'conversando', 'conversa_existente', 'ganhos', 'perdidos', 'outros',
+];
+
+/** Resultado da última leitura das conversas do Direct. */
+export const DIRECT_RESULT: Record<string, string> = {
+  lido: 'Lista completa',
+  leitura_parcial: 'Lista incompleta (nova tentativa em 1 h)',
+  navegador_ocupado: 'Navegador ocupado; tenta de novo em instantes',
+  navegador_bloqueado: 'Sessão do Instagram bloqueada',
+  navegador_pausado: 'Navegador pausado',
+  homelab_indisponivel: 'Homelab fora do ar',
+  erro: 'Falhou; tenta de novo em 10 min',
+};
 
 /** Por onde a abertura saiu. */
 export const OPENING_CHANNEL: Record<OpeningChannel, string> = {
