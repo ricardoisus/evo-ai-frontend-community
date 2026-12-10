@@ -12,6 +12,7 @@ const ORIGINS: Array<{ value: Origin; label: string; hint: string }> = [
   { value: 'novo_seguidor', label: 'Novos seguidores', hint: 'Pessoas que acabaram de seguir a Incon.' },
   { value: 'lista', label: 'Lista selecionada', hint: 'Perfis que você separou para abordar.' },
   { value: 'manual', label: 'Outro', hint: 'Qualquer outro perfil.' },
+  { value: 'teste', label: 'Teste (simulação)', hint: 'Simula um novo seguidor só com a descrição abaixo; o perfil real não é lido.' },
 ];
 
 export function AddProspectsDialog({ inboxId, open, onOpenChange, onAdded }: Props) {
