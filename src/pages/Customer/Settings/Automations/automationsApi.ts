@@ -3,14 +3,19 @@ import { extractData } from '@/utils/apiHelpers';
 
 export type TriggerKind = 'ad' | 'first_message' | 'keyword';
 export type Status = 'draft' | 'test' | 'active' | 'paused';
-export type Outcome = 'qualificado' | 'nao_qualificado' | 'humano';
-export type ActionItem = { type: string; stage_id?: string; labels?: string[] };
-export type Actions = Partial<Record<Outcome, ActionItem[]>>;
+export type Outcome = string;
+export type ActionItem = { type: string; stage_id?: string; labels?: string[]; url?: string; token?: string };
+export type Actions = Record<Outcome, ActionItem[]>;
+export type Reminder = { after_seconds: number; text: string };
+export type Settings = {
+  reminders?: Reminder[]; invalid_reply_text?: string; invalid_max?: number; human_keywords?: string[];
+  human_reply_text?: string; new_click_restarts?: boolean; idle_expiry?: boolean;
+};
 
 export type Automation = {
   id: string; name: string; client: string | null; inbox_id: string; inbox_name: string | null; channel_type: string | null;
   trigger: { kind?: TriggerKind; keywords?: string[] }; priority: number; typebot_public_id: string | null; actions: Actions;
-  wait_seconds: number; expiry_seconds: number; ai_handoff: boolean; test_numbers: string[]; status: Status;
+  wait_seconds: number; expiry_seconds: number; ai_handoff: boolean; test_numbers: string[]; settings?: Settings; status: Status;
   activated_at: string | null; lock_version: number; overlap: string[]; locked_fields: string[];
   stats: { open: number; done: number; human: number; stuck: number };
   cra_triage?: { entries_paused: boolean; open_sessions: number } | null;
@@ -22,7 +27,7 @@ export type SessionRow = {
   created_at: string; updated_at: string; expires_at: string | null;
 };
 export type Input = Partial<Pick<Automation, 'name' | 'client' | 'inbox_id' | 'trigger' | 'priority' | 'typebot_public_id' | 'actions'
-  | 'wait_seconds' | 'expiry_seconds' | 'ai_handoff' | 'test_numbers'>>;
+  | 'wait_seconds' | 'expiry_seconds' | 'ai_handoff' | 'test_numbers' | 'settings'>>;
 export type Action = 'activate' | 'test' | 'pause' | 'duplicate';
 
 export const automationsApi = {
