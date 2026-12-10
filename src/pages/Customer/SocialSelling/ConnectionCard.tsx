@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { ExternalLink, Loader2, LogIn, MonitorSmartphone, PlayCircle, RefreshCw, Server, UsersRound } from 'lucide-react';
+import { ExternalLink, Loader2, LogIn, MessagesSquare, MonitorSmartphone, PlayCircle, RefreshCw, Server, UsersRound } from 'lucide-react';
 import { Button } from '@evoapi/design-system';
 import {
-  FOLLOWER_PARTIAL, FOLLOWER_RESULT, SESSION, TONE_CLASS, TONE_DOT, errorMessage, formatRelative, getLegacyRemoteScreenUrl,
+  DIRECT_RESULT, FOLLOWER_PARTIAL, FOLLOWER_RESULT, SESSION, TONE_CLASS, TONE_DOT, errorMessage, formatRelative, getLegacyRemoteScreenUrl,
 } from './labels';
 import { socialSellingApi, type Connection } from './socialSellingApi';
 
@@ -23,7 +23,7 @@ export function ConnectionCard({ inboxId, connection, canUpdate, onChanged }: Pr
   useEffect(() => { setLive(undefined); }, [connection]);
 
   const data = live ?? connection;
-  const { gateway, browser, follower_sync: sync } = data;
+  const { gateway, browser, follower_sync: sync, direct_sync: direct } = data;
   // Endereço salvo no servidor; o antigo deste navegador só vale até ser salvo em Configurações.
   const remoteUrl = gateway.remote_login_url || getLegacyRemoteScreenUrl(inboxId);
 
@@ -85,7 +85,7 @@ export function ConnectionCard({ inboxId, connection, canUpdate, onChanged }: Pr
             {gateway.configured && browser.paused && (
               <p className="mt-1 text-sm text-muted-foreground">
                 Entre na conta pela tela remota, resolva o que o Instagram pediu e clique em “Já resolvi, retomar”.
-                Até lá, quem ainda não tem conversa com a Incon espera na fila; quem tem conversa aberta segue pela API.
+                Até lá, quem ainda não tem conversa com a Incon espera na fila; quem já conversa segue com o agente.
               </p>
             )}
           </div>
@@ -113,6 +113,13 @@ export function ConnectionCard({ inboxId, connection, canUpdate, onChanged }: Pr
               disabled={!!busy || sync.running}>
               {busy === 'sync' || sync.running ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden /> : <UsersRound className="mr-1.5 h-4 w-4" aria-hidden />}
               Ler seguidores agora
+            </Button>
+          )}
+          {canUpdate && gateway.configured && direct && (
+            <Button size="sm" variant="outline" onClick={() => call('direct', () => socialSellingApi.syncDirect(inboxId), 'Leitura das conversas do Direct iniciada. Leva alguns minutos.')}
+              disabled={!!busy || direct.running}>
+              {busy === 'direct' || direct.running ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden /> : <MessagesSquare className="mr-1.5 h-4 w-4" aria-hidden />}
+              Ler conversas do Direct
             </Button>
           )}
           <Button size="sm" variant="ghost" onClick={() => call('refresh', () => socialSellingApi.connection(inboxId))} disabled={!!busy}>
@@ -153,6 +160,22 @@ export function ConnectionCard({ inboxId, connection, canUpdate, onChanged }: Pr
             )}
             {sync.last_error && <Sub tone="danger">Último erro: {sync.last_error}</Sub>}
           </Item>
+          {direct && (
+            <Item label="Conversas do Direct">
+              {direct.running ? 'Lendo agora…' : direct.total_known != null ? `${direct.total_known} conversas conhecidas` : 'Ainda não leu'}
+              {direct.last_read_at && (
+                <Sub>
+                  Última leitura {formatRelative(direct.last_read_at)}
+                  {direct.last_result ? ` · ${DIRECT_RESULT[direct.last_result] ?? direct.last_result}` : ''}
+                </Sub>
+              )}
+              {!!direct.marked && <Sub>{direct.marked} tirado{direct.marked === 1 ? '' : 's'} da fila (conversa em andamento)</Sub>}
+              {!direct.fresh && (
+                <Sub tone="warning">Aberturas pelo navegador esperam uma leitura completa (quem já conversa não recebe primeira mensagem)</Sub>
+              )}
+              {direct.last_error && <Sub tone="danger">Último erro: {direct.last_error}</Sub>}
+            </Item>
+          )}
           <Item label="Aberturas pelo navegador hoje">
             <span className="tabular-nums">{browser.openings_today}/{limit}</span>
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Aberturas pelo navegador hoje"

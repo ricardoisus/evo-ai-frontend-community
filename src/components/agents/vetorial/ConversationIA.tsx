@@ -134,6 +134,7 @@ export function ConversationIA({
             silent: 'A IA encerrou sem responder',
             envio_incerto: 'Envio sem confirmação',
             fora_da_lista: 'Contato fora das regras de atendimento',
+            ia_desativada: 'Etiqueta ia-desativada (pessoa, agente ou vigia de falhas)',
           }[state.reason] || 'Pausa registrada'}
         </p>
       )}

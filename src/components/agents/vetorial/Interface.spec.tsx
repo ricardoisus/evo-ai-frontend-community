@@ -299,6 +299,24 @@ describe('Internal conversation controls', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Atendimento por IA' }));
     await waitFor(() => expect(service.controlIA).toHaveBeenCalledWith('c1', 'pause', 10, false));
   });
+  it('native agent: the same switch toggles the ia-desativada label', async () => {
+    vi.mocked(service.conversationIA).mockResolvedValue({
+      version: 0,
+      paused: true,
+      reason: 'ia_desativada',
+      eligible: true,
+      mode: 'all',
+      health: 'healthy',
+      native: true,
+      label: 'ia-desativada',
+    });
+    render(<ConversationIA id="n1" assignee={false} editable />);
+    await screen.findByText(
+      'Somente equipe · Motivo: Etiqueta ia-desativada (pessoa, agente ou vigia de falhas)',
+    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Atendimento por IA' }));
+    await waitFor(() => expect(service.controlIA).toHaveBeenCalledWith('n1', 'resume', 0, false));
+  });
 });
 
 it('loads with five KPI tiles and three table rows', () => {
