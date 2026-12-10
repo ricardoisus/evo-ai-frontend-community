@@ -43,7 +43,7 @@ export const ORIGIN: Record<Origin, string> = {
   novo_seguidor: 'Novo seguidor',
   lista: 'Lista selecionada',
   manual: 'Manual',
-  teste: 'Teste',
+  teste: 'Teste (simulação)',
   comentario: 'Comentário',
 };
 
@@ -59,6 +59,8 @@ export const FONTE: Record<string, string> = {
   navegador: 'Navegador',
   sem_dados: 'Sem dados públicos',
   descricao_manual: 'Descrição manual',
+  'graph+descricao': 'API do Instagram + descrição',
+  simulacao: 'Simulação (só a descrição)',
 };
 
 export const ACTION_LABEL: Record<string, string> = {
