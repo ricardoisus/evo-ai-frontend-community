@@ -153,6 +153,10 @@ export const ACTION_LABEL: Record<string, string> = {
   sem_janela: 'Janela de 24 h fechada',
   ia_desativada: 'IA desativada na conversa',
   abertura_agendada: 'Abertura pelo navegador agendada',
+  aguardando_navegador: 'Aguardando a vez do navegador',
+  verificando_envio: 'Conferindo um envio pelo navegador',
+  navegador_ocupado: 'Navegador ocupado',
+  navegador_indisponivel: 'Homelab fora do ar',
   navegador_bloqueado: 'Navegador bloqueado',
   erro: 'Erro',
 };
@@ -211,20 +215,21 @@ export function errorMessage(error: unknown, fallback = 'Não foi possível conc
 }
 
 /**
- * Endereço da tela remota do navegador do homelab (noVNC). O back-end ainda não guarda esse campo,
- * então ele fica salvo só neste navegador, por caixa.
+ * Endereço da tela remota (noVNC) guardado só neste navegador, de antes de o back-end ter o campo
+ * `remote_login_url`. Só é lido para migrar: Configurações oferece o valor para salvar no servidor e o apaga depois.
  */
-const REMOTE_SCREEN_KEY = 'social-selling:remote-screen:';
+const LEGACY_REMOTE_SCREEN_KEY = 'social-selling:remote-screen:';
 
-export function getRemoteScreenUrl(inboxId: string): string {
-  try { return window.localStorage.getItem(REMOTE_SCREEN_KEY + inboxId) || ''; } catch { return ''; }
+export function getLegacyRemoteScreenUrl(inboxId: string): string {
+  try { return window.localStorage.getItem(LEGACY_REMOTE_SCREEN_KEY + inboxId) || ''; } catch { return ''; }
 }
 
-export function setRemoteScreenUrl(inboxId: string, url: string) {
-  try {
-    if (url.trim()) window.localStorage.setItem(REMOTE_SCREEN_KEY + inboxId, url.trim());
-    else window.localStorage.removeItem(REMOTE_SCREEN_KEY + inboxId);
-  } catch { /* armazenamento indisponível */ }
+export function clearLegacyRemoteScreenUrl(inboxId: string) {
+  try { window.localStorage.removeItem(LEGACY_REMOTE_SCREEN_KEY + inboxId); } catch { /* armazenamento indisponível */ }
+}
+
+export function isHttpsUrl(value: string): boolean {
+  return /^https:\/\/[^\s/?#]+\S*$/i.test(value.trim());
 }
 
 export function isHttpUrl(value: string): boolean {

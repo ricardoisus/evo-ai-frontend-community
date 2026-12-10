@@ -98,7 +98,9 @@ it('filters contacts by situation, origin and uncertain sending', async () => {
 });
 
 it('shows the connected account card and its actions', async () => {
-  window.localStorage.setItem('social-selling:remote-screen:ig', 'https://ig-login.exemplo.com');
+  vi.mocked(socialSellingApi.overview).mockResolvedValue({
+    ...overview, connection: { ...connection, gateway: { ...connection.gateway, remote_login_url: 'https://ig-login.exemplo.com' } },
+  });
   vi.mocked(socialSellingApi.confirmConnection).mockResolvedValue({ ...connection, browser: { ...connection.browser, paused: false, session: 'ok' } });
   vi.mocked(socialSellingApi.syncFollowers).mockResolvedValue({ ...connection, follower_sync: { ...connection.follower_sync, running: true } });
   vi.mocked(socialSellingApi.connection).mockResolvedValue(connection);
@@ -110,6 +112,7 @@ it('shows the connected account card and its actions', async () => {
   expect(card).toHaveTextContent('136 conhecidos');
   expect(card).toHaveTextContent('4 seguidores novos aguardando a fila esvaziar');
   expect(card).toHaveTextContent('3/30');
+  expect(card).toHaveTextContent('quem ainda não tem conversa com a Incon espera na fila');
   expect(screen.getByRole('link', { name: /Entrar na conta/ })).toHaveAttribute('href', 'https://ig-login.exemplo.com');
 
   fireEvent.click(screen.getByRole('button', { name: /Atualizar estado/ }));
@@ -174,13 +177,37 @@ it('saves the homelab browser settings and the remote screen address', async () 
   fireEvent.change(screen.getByLabelText('Aberturas pelo navegador por dia'), { target: { value: '20' } });
   fireEvent.change(screen.getByLabelText('Conferir seguidores a cada (min)'), { target: { value: '15' } });
   fireEvent.change(screen.getByLabelText('Contas que nunca devem ser abordadas'), { target: { value: '@time.incon, @Amiga.Loja' } });
-  fireEvent.change(screen.getByLabelText('Endereço da tela remota'), { target: { value: 'https://ig-login.exemplo.com' } });
+  fireEvent.change(screen.getByLabelText('Endereço da tela remota'), { target: { value: 'http://ig-login.exemplo.com' } });
+  fireEvent.click(screen.getByRole('button', { name: /Salvar configurações/ }));
+  expect(await screen.findByText(/tela remota precisa começar com https/)).toBeInTheDocument();
+  expect(socialSellingApi.saveSettings).not.toHaveBeenCalled();
+
+  fireEvent.change(screen.getByLabelText('Endereço da tela remota'), { target: { value: ' https://ig-login.exemplo.com ' } });
   fireEvent.click(screen.getByRole('button', { name: /Salvar configurações/ }));
   await waitFor(() => expect(socialSellingApi.saveSettings).toHaveBeenCalledWith('ig', expect.objectContaining({
     gateway_url: 'https://ig-gateway.exemplo.com', follower_sync_enabled: true, follower_sync_minutes: 15,
     follower_full_read_hours: 6, browser_openings_per_day: 20, exclude_usernames: ['time.incon', 'amiga.loja'],
+    remote_login_url: 'https://ig-login.exemplo.com',
   })));
-  expect(window.localStorage.getItem('social-selling:remote-screen:ig')).toBe('https://ig-login.exemplo.com');
+  expect(window.localStorage.getItem('social-selling:remote-screen:ig')).toBeNull();
+});
+
+it('migrates the remote screen address kept only in this browser to the server', async () => {
+  window.localStorage.setItem('social-selling:remote-screen:ig', 'https://ig-login.antigo.com');
+  vi.mocked(socialSellingApi.saveSettings).mockImplementation(async (_inbox, settings) => ({ ...overview, settings: { ...overview.settings, ...settings } }));
+  renderPage();
+  // até ser salvo no servidor, o botão usa o endereço antigo
+  await screen.findByRole('region', { name: 'Conta conectada' });
+  expect(screen.getByRole('link', { name: /Entrar na conta/ })).toHaveAttribute('href', 'https://ig-login.antigo.com');
+
+  fireEvent.click(screen.getByRole('tab', { name: /Configurações/ }));
+  expect(await screen.findByLabelText('Endereço da tela remota')).toHaveValue('https://ig-login.antigo.com');
+  expect(screen.getByText(/Trazido deste navegador/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Salvar configurações/ }));
+  await waitFor(() => expect(socialSellingApi.saveSettings).toHaveBeenCalledWith('ig', expect.objectContaining({
+    remote_login_url: 'https://ig-login.antigo.com',
+  })));
+  await waitFor(() => expect(window.localStorage.getItem('social-selling:remote-screen:ig')).toBeNull());
 });
 
 it('marks a manual approach as sent', async () => {

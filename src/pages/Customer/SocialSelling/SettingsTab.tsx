@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Save } from 'lucide-react';
 import { Button, Switch, Textarea } from '@evoapi/design-system';
 import { MessagePreview } from './shared';
-import { errorMessage, getRemoteScreenUrl, isHttpUrl, parseUsernames, setRemoteScreenUrl } from './labels';
+import { clearLegacyRemoteScreenUrl, errorMessage, getLegacyRemoteScreenUrl, isHttpUrl, isHttpsUrl, parseUsernames } from './labels';
 import { socialSellingApi, type Overview, type Settings } from './socialSellingApi';
 
 type Props = {
@@ -11,8 +11,6 @@ type Props = {
   settings: Settings;
   canUpdate: boolean;
   onSaved: (overview: Overview) => void;
-  /** Chamado quando o endereço da tela remota (guardado só neste navegador) muda. */
-  onRemoteSaved?: () => void;
 };
 
 const FOLLOWUP_KEYS = ['1', '2', '3'] as const;
@@ -25,6 +23,7 @@ function validate(form: Settings): string | null {
   if (form.followup_after_hours < 1 || form.followup_after_hours > 23) return 'A espera do follow-up precisa ficar entre 1 e 23 h (a janela da Meta é de 24 h).';
   if (form.max_followups < 0 || form.max_followups > 3) return 'O máximo de follow-ups vai de 0 a 3.';
   if (form.gateway_url && !isHttpUrl(form.gateway_url)) return 'O endereço do navegador precisa começar com https://';
+  if (form.remote_login_url?.trim() && !isHttpsUrl(form.remote_login_url)) return 'O endereço da tela remota precisa começar com https://';
   if (!between(form.follower_sync_minutes, 5, 1440)) return 'A conferência de seguidores novos precisa ficar entre 5 e 1440 minutos.';
   if (!between(form.follower_full_read_hours, 1, 168)) return 'A leitura completa dos seguidores precisa ficar entre 1 e 168 horas.';
   if (!between(form.browser_openings_per_day, 0, 60)) return 'As aberturas pelo navegador por dia vão de 0 a 60.';
@@ -37,21 +36,31 @@ function between(value: number | undefined, min: number, max: number) {
 
 const excludeText = (settings: Settings) => (settings.exclude_usernames ?? []).join('\n');
 
-export function SettingsTab({ inboxId, settings, canUpdate, onSaved, onRemoteSaved }: Props) {
-  const [form, setForm] = useState<Settings>(settings);
+/** Migração: endereço antigo guardado só neste navegador entra no formulário para ser salvo no servidor. */
+const withLegacyRemote = (settings: Settings, inboxId: string): Settings => {
+  const legacy = settings.remote_login_url ? '' : getLegacyRemoteScreenUrl(inboxId);
+  return legacy ? { ...settings, remote_login_url: legacy } : settings;
+};
+
+const sameSettings = (a: Settings, b: Settings) =>
+  JSON.stringify({ ...a, remote_login_url: a.remote_login_url || null }) === JSON.stringify({ ...b, remote_login_url: b.remote_login_url || null });
+
+export function SettingsTab({ inboxId, settings, canUpdate, onSaved }: Props) {
+  const [form, setForm] = useState<Settings>(() => withLegacyRemote(settings, inboxId));
   const [exclude, setExclude] = useState(() => excludeText(settings));
-  const [remote, setRemote] = useState(() => getRemoteScreenUrl(inboxId));
-  const [savedRemote, setSavedRemote] = useState(() => getRemoteScreenUrl(inboxId));
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const formDirty = JSON.stringify(form) !== JSON.stringify(settings);
-  const remoteDirty = remote.trim() !== savedRemote;
-  const dirty = formDirty || remoteDirty;
+  const dirty = !sameSettings(form, settings);
+  const legacyPending = !settings.remote_login_url && !!form.remote_login_url && form.remote_login_url === getLegacyRemoteScreenUrl(inboxId);
 
-  useEffect(() => { if (!formDirty) { setForm(settings); setExclude(excludeText(settings)); } // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings]);
-
-  useEffect(() => { const url = getRemoteScreenUrl(inboxId); setRemote(url); setSavedRemote(url); }, [inboxId]);
+  // Painel recarregado: o formulário acompanha o servidor enquanto ninguém mexeu nele.
+  const baseline = useRef(form);
+  useEffect(() => {
+    const next = withLegacyRemote(settings, inboxId);
+    if (sameSettings(form, baseline.current)) { setForm(next); setExclude(excludeText(next)); }
+    baseline.current = next;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings, inboxId]);
 
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => setForm(current => ({ ...current, [key]: value }));
   const num = (value: string) => (value === '' ? 0 : Number(value));
@@ -64,30 +73,24 @@ export function SettingsTab({ inboxId, settings, canUpdate, onSaved, onRemoteSav
   const discard = () => {
     setForm(settings);
     setExclude(excludeText(settings));
-    setRemote(savedRemote);
     setProblem(null);
   };
 
   const save = async () => {
-    const issue = validate(form) ?? (remote.trim() && !isHttpUrl(remote) ? 'O endereço da tela remota precisa começar com https://' : null);
+    const issue = validate(form);
     setProblem(issue);
     if (issue) return;
     setSaving(true);
     try {
-      if (remoteDirty) {
-        setRemoteScreenUrl(inboxId, remote);
-        setSavedRemote(remote.trim());
-        onRemoteSaved?.();
-      }
-      if (formDirty) {
-        const rest: Partial<Settings> = { ...form };
-        delete rest.enabled;
-        delete rest.paused_reason;
-        const overview = await socialSellingApi.saveSettings(inboxId, rest);
-        onSaved(overview);
-        setForm(overview.settings);
-        setExclude(excludeText(overview.settings));
-      }
+      const rest: Partial<Settings> = { ...form, remote_login_url: form.remote_login_url?.trim() || null };
+      delete rest.enabled;
+      delete rest.paused_reason;
+      const overview = await socialSellingApi.saveSettings(inboxId, rest);
+      clearLegacyRemoteScreenUrl(inboxId); // o endereço agora mora no servidor
+      onSaved(overview);
+      baseline.current = overview.settings;
+      setForm(overview.settings);
+      setExclude(excludeText(overview.settings));
       toast.success('Configurações salvas.');
     } catch (err) {
       toast.error(errorMessage(err, 'Não foi possível salvar.'));
@@ -126,9 +129,11 @@ export function SettingsTab({ inboxId, settings, canUpdate, onSaved, onRemoteSav
           <TextField label="Endereço do navegador (gateway)" value={form.gateway_url ?? ''} placeholder="https://ig-gateway.exemplo.com"
             disabled={disabled} onChange={value => set('gateway_url', value)}
             hint="O token de acesso fica só no servidor." />
-          <TextField label="Endereço da tela remota" value={remote} placeholder="https://ig-login.exemplo.com"
-            disabled={disabled} onChange={setRemote}
-            hint="Abre no botão “Entrar na conta”. Fica salvo só neste navegador." />
+          <TextField label="Endereço da tela remota" value={form.remote_login_url ?? ''} placeholder="https://ig-login.exemplo.com"
+            disabled={disabled} onChange={value => set('remote_login_url', value)}
+            hint={legacyPending
+              ? 'Trazido deste navegador (onde ficava antes). Salve para guardar no servidor e valer para todos.'
+              : 'Abre no botão “Entrar na conta”. Protegido pelo Cloudflare Access.'} />
         </div>
         <label className="flex items-center justify-between gap-4">
           <span className="text-sm text-foreground">Procurar seguidores novos automaticamente</span>

@@ -33,6 +33,8 @@ export type Settings = {
   follower_full_read_hours: number;
   browser_openings_per_day: number;
   exclude_usernames: string[];
+  /** Tela remota do navegador do homelab (noVNC atrás do Cloudflare Access), aberta por "Entrar na conta". */
+  remote_login_url?: string | null;
 };
 
 export type Health = {
@@ -67,7 +69,7 @@ export type FollowerSyncResult =
 
 /** Estado do navegador do homelab e da leitura de seguidores (GET /connection). */
 export type Connection = {
-  gateway: { configured: boolean; url: string | null; token_set: boolean };
+  gateway: { configured: boolean; url: string | null; token_set: boolean; remote_login_url?: string | null };
   browser: {
     paused: boolean;
     motivo: string | null;

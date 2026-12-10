@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { ExternalLink, Loader2, LogIn, MonitorSmartphone, PlayCircle, RefreshCw, Server, UsersRound } from 'lucide-react';
 import { Button } from '@evoapi/design-system';
 import {
-  FOLLOWER_RESULT, SESSION, TONE_CLASS, TONE_DOT, errorMessage, formatRelative, getRemoteScreenUrl,
+  FOLLOWER_RESULT, SESSION, TONE_CLASS, TONE_DOT, errorMessage, formatRelative, getLegacyRemoteScreenUrl,
 } from './labels';
 import { socialSellingApi, type Connection } from './socialSellingApi';
 
@@ -11,23 +11,21 @@ type Props = {
   inboxId: string;
   connection: Connection;
   canUpdate: boolean;
-  /** Muda quando o endereço da tela remota é salvo em Configurações. */
-  remoteKey?: number;
   onChanged: () => void;
 };
 
 /** Cartão "Conta conectada": navegador do homelab, sessão do Instagram e leitura de seguidores. */
-export function ConnectionCard({ inboxId, connection, canUpdate, remoteKey, onChanged }: Props) {
+export function ConnectionCard({ inboxId, connection, canUpdate, onChanged }: Props) {
   const [live, setLive] = useState<Connection>();
   const [busy, setBusy] = useState<string>();
-  const [remoteUrl, setRemoteUrl] = useState(() => getRemoteScreenUrl(inboxId));
 
   // O painel recarrega a cada 30 s; o dado mais novo do painel substitui a última consulta manual.
   useEffect(() => { setLive(undefined); }, [connection]);
-  useEffect(() => { setRemoteUrl(getRemoteScreenUrl(inboxId)); }, [inboxId, remoteKey]);
 
   const data = live ?? connection;
   const { gateway, browser, follower_sync: sync } = data;
+  // Endereço salvo no servidor; o antigo deste navegador só vale até ser salvo em Configurações.
+  const remoteUrl = gateway.remote_login_url || getLegacyRemoteScreenUrl(inboxId);
 
   const call = async (key: string, fn: () => Promise<Connection>, success?: string) => {
     setBusy(key);
@@ -83,7 +81,7 @@ export function ConnectionCard({ inboxId, connection, canUpdate, remoteKey, onCh
             {gateway.configured && browser.paused && (
               <p className="mt-1 text-sm text-muted-foreground">
                 Entre na conta pela tela remota, resolva o que o Instagram pediu e clique em “Já resolvi, retomar”.
-                Até lá, as aberturas sem conversa vão para Enviar à mão.
+                Até lá, quem ainda não tem conversa com a Incon espera na fila; quem tem conversa aberta segue pela API.
               </p>
             )}
           </div>

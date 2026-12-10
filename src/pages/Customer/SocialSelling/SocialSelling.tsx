@@ -44,7 +44,6 @@ function SocialSellingScreen({ canUpdate, canCreate }: { canUpdate: boolean; can
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string>();
-  const [remoteKey, setRemoteKey] = useState(0);
 
   const loadInboxes = useCallback(() => {
     setError(undefined);
@@ -167,7 +166,7 @@ function SocialSellingScreen({ canUpdate, canCreate }: { canUpdate: boolean; can
       {!overview ? <Loading label="Carregando painel…" /> : (
         <>
           {overview.connection && (
-            <ConnectionCard inboxId={inboxId} connection={overview.connection} canUpdate={canUpdate} remoteKey={remoteKey} onChanged={refreshAll} />
+            <ConnectionCard inboxId={inboxId} connection={overview.connection} canUpdate={canUpdate} onChanged={refreshAll} />
           )}
           <StatusBar overview={overview} canUpdate={canUpdate} busy={busy} onToggle={toggleEnabled} onRun={runStep} />
           <HealthAlerts overview={overview} />
@@ -189,8 +188,7 @@ function SocialSellingScreen({ canUpdate, canCreate }: { canUpdate: boolean; can
               <LostTab inboxId={inboxId} stats={overview.stats} refreshKey={refreshKey} canUpdate={canUpdate} onOpen={setOpenId} onChanged={refreshAll} />
             )}
             {tab === 'settings' && (
-              <SettingsTab inboxId={inboxId} settings={overview.settings} canUpdate={canUpdate} onSaved={setOverview}
-                onRemoteSaved={() => setRemoteKey(value => value + 1)} />
+              <SettingsTab inboxId={inboxId} settings={overview.settings} canUpdate={canUpdate} onSaved={setOverview} />
             )}
           </div>
 
