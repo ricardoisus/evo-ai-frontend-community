@@ -87,6 +87,14 @@ export const FOLLOWER_RESULT: Record<string, string> = {
   navegador_ocupado: 'Navegador ocupado; tenta de novo em seguida',
   homelab_indisponivel: 'Homelab fora do ar',
   erro: 'Erro na leitura',
+  leitura_parcial: 'Leitura incompleta; a importação só conclui com a lista inteira',
+  aguardando_releitura: 'Leitura anterior incompleta; nova tentativa em até 1 h',
+};
+
+export const FOLLOWER_PARTIAL: Record<string, string> = {
+  teto_atingido: 'teto de seguidores por leitura atingido',
+  paginacao_interrompida: 'a lista parou de carregar antes do fim',
+  leitura_incompleta: 'a lista não veio inteira',
 };
 
 /** Tipos de evento da linha do tempo do contato. */
@@ -117,6 +125,7 @@ export const EVENT: Record<string, string> = {
   eco: 'Mensagem confirmada no Direct',
   abertura_registrada: 'Abertura registrada na conversa',
   conferido: 'Envio conferido',
+  excluido: 'Conta excluída: não abordar',
 };
 
 export const CLASSE: Record<string, string> = {
@@ -230,8 +239,4 @@ export function clearLegacyRemoteScreenUrl(inboxId: string) {
 
 export function isHttpsUrl(value: string): boolean {
   return /^https:\/\/[^\s/?#]+\S*$/i.test(value.trim());
-}
-
-export function isHttpUrl(value: string): boolean {
-  return /^https?:\/\/[^\s/]+/i.test(value.trim());
 }

@@ -24,7 +24,7 @@ const overview: Overview = {
     max_openings_per_day: 15, max_followups_per_day: 30, followup_after_hours: 18, max_followups: 3,
     opening_interval_min: [3, 8], followup_interval_min: [5, 10],
     followup_messages: { 1: 'Retomando por aqui{nome}.\n\nHoje você trabalha com revendedoras?', 2: 'Dois', 3: 'Três' },
-    gateway_url: 'https://ig-gateway.exemplo.com', follower_sync_enabled: true, follower_sync_minutes: 10,
+    follower_sync_enabled: true, follower_sync_minutes: 10,
     follower_full_read_hours: 6, browser_openings_per_day: 30, exclude_usernames: ['time.incon'],
   },
   health: {
@@ -43,7 +43,7 @@ const overview: Overview = {
 };
 
 const connection: Connection = {
-  gateway: { configured: true, url: 'https://ig-gateway.exemplo.com', token_set: true },
+  gateway: { configured: true, url: 'https://ig-gateway.exemplo.com', url_set: true, token_set: true },
   browser: {
     paused: true, motivo: 'checkpoint', motivo_text: 'o Instagram pediu confirmação ("confirme que é você")', manual_resume: true,
     session: 'bloqueada', account: 'inconvendas', reachable: true, busy: false, checked_at: '2026-12-10T12:00:00Z',
@@ -126,11 +126,11 @@ it('shows the connected account card and its actions', async () => {
 it('asks to set up the browser when the gateway is not configured', async () => {
   vi.mocked(socialSellingApi.overview).mockResolvedValue({
     ...overview,
-    connection: { ...connection, gateway: { configured: false, url: null, token_set: false }, browser: { ...connection.browser, paused: false } },
+    connection: { ...connection, gateway: { configured: false, url: null, url_set: false, token_set: false }, browser: { ...connection.browser, paused: false } },
   });
   renderPage();
   const card = await screen.findByRole('region', { name: 'Conta conectada' });
-  expect(card).toHaveTextContent('Preencha o endereço do navegador em Configurações');
+  expect(card).toHaveTextContent('Falta o endereço do navegador no servidor (SOCIAL_SELLING_GATEWAY_URL)');
   expect(screen.queryByRole('button', { name: /Ler seguidores agora/ })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Entrar na conta/ })).toBeDisabled();
 });
@@ -185,11 +185,55 @@ it('saves the homelab browser settings and the remote screen address', async () 
   fireEvent.change(screen.getByLabelText('Endereço da tela remota'), { target: { value: ' https://ig-login.exemplo.com ' } });
   fireEvent.click(screen.getByRole('button', { name: /Salvar configurações/ }));
   await waitFor(() => expect(socialSellingApi.saveSettings).toHaveBeenCalledWith('ig', expect.objectContaining({
-    gateway_url: 'https://ig-gateway.exemplo.com', follower_sync_enabled: true, follower_sync_minutes: 15,
+    follower_sync_enabled: true, follower_sync_minutes: 15,
     follower_full_read_hours: 6, browser_openings_per_day: 20, exclude_usernames: ['time.incon', 'amiga.loja'],
     remote_login_url: 'https://ig-login.exemplo.com',
   })));
   expect(window.localStorage.getItem('social-selling:remote-screen:ig')).toBeNull();
+  expect(vi.mocked(socialSellingApi.saveSettings).mock.calls[0][1]).not.toHaveProperty('gateway_url');
+});
+
+it('shows the gateway address from the server, read-only, and flags an invalid one', async () => {
+  vi.mocked(socialSellingApi.overview).mockResolvedValue({
+    ...overview, connection: { ...connection, gateway: { configured: false, url: null, url_set: true, token_set: true } },
+  });
+  renderPage();
+  const card = await screen.findByRole('region', { name: 'Conta conectada' });
+  expect(card).toHaveTextContent('O endereço do navegador no servidor é inválido (use https://)');
+  fireEvent.click(screen.getByRole('tab', { name: /Configurações/ }));
+  expect(await screen.findByText(/endereço e o token do navegador ficam só no servidor/)).toBeInTheDocument();
+  expect(screen.queryByLabelText('Endereço do navegador (gateway)')).not.toBeInTheDocument();
+});
+
+it('flags an incomplete followers read', async () => {
+  vi.mocked(socialSellingApi.overview).mockResolvedValue({
+    ...overview,
+    connection: { ...connection, follower_sync: { ...connection.follower_sync, last_result: 'leitura_parcial', partial_reason: 'teto_atingido',
+      partial_count: 5000, last_partial_read_at: '2026-12-10T12:00:00Z' } },
+  });
+  renderPage();
+  const card = await screen.findByRole('region', { name: 'Conta conectada' });
+  expect(card).toHaveTextContent('Leitura incompleta');
+  expect(card).toHaveTextContent('5000 lidos; teto de seguidores por leitura atingido');
+});
+
+it('goes back a page when approving the last lost contact of the page', async () => {
+  const lost = (id: string) => ({ ...prospect, id, username: `perdido.${id}`, status: 'nao_abordar' as const, lost_reason: 'Fora do perfil' });
+  let approved = false;
+  const total = () => (approved ? 25 : 26);
+  vi.mocked(socialSellingApi.lost).mockImplementation(async (_inbox, params) => (params?.page === 2
+    ? { data: approved ? [] : [lost('p26')], meta: { total: total(), page: 2, per_page: 25 } }
+    : { data: Array.from({ length: 25 }, (_, i) => lost(`p${i}`)), meta: { total: total(), page: 1, per_page: 25 } }));
+  vi.mocked(socialSellingApi.action).mockImplementation(async () => { approved = true; return { ...lost('p26'), status: 'triado' }; });
+  renderPage();
+  fireEvent.click(await screen.findByRole('tab', { name: /Perdidos/ }));
+  await screen.findByText('@perdido.p0');
+  fireEvent.click(screen.getByRole('button', { name: 'Próxima página' }));
+  await screen.findByText('@perdido.p26');
+  fireEvent.click(screen.getByRole('button', { name: /Abordar mesmo assim/ }));
+  await waitFor(() => expect(socialSellingApi.lost).toHaveBeenLastCalledWith('ig', expect.objectContaining({ page: 1 })));
+  expect(await screen.findByText('@perdido.p0')).toBeInTheDocument();
+  expect(screen.getByText('1 de 1')).toBeInTheDocument();
 });
 
 it('migrates the remote screen address kept only in this browser to the server', async () => {

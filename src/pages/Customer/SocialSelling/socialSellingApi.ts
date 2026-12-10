@@ -27,7 +27,6 @@ export type Settings = {
   opening_interval_min: [number, number];
   followup_interval_min: [number, number];
   followup_messages: Record<'1' | '2' | '3', string>;
-  gateway_url: string | null;
   follower_sync_enabled: boolean;
   follower_sync_minutes: number;
   follower_full_read_hours: number;
@@ -65,11 +64,15 @@ export type BrowserSession = 'ok' | 'login_necessario' | 'bloqueada';
 
 export type FollowerSyncResult =
   | 'sem_mudanca' | 'aguardando_fila' | 'lido' | 'importacao_inicial' | 'gateway_nao_configurado' | 'navegador_pausado'
-  | 'navegador_bloqueado' | 'navegador_ocupado' | 'homelab_indisponivel' | 'erro';
+  | 'navegador_bloqueado' | 'navegador_ocupado' | 'homelab_indisponivel' | 'erro' | 'leitura_parcial' | 'aguardando_releitura';
+
+/** Por que a última leitura de seguidores ficou incompleta (o gateway devolve complete: false). */
+export type FollowerPartialReason = 'teto_atingido' | 'paginacao_interrompida' | 'leitura_incompleta';
 
 /** Estado do navegador do homelab e da leitura de seguidores (GET /connection). */
 export type Connection = {
-  gateway: { configured: boolean; url: string | null; token_set: boolean; remote_login_url?: string | null };
+  /** Endereço (SOCIAL_SELLING_GATEWAY_URL, https) e token ficam só no servidor; url é null se ausente ou inválido. */
+  gateway: { configured: boolean; url: string | null; url_set?: boolean; token_set: boolean; remote_login_url?: string | null };
   browser: {
     paused: boolean;
     motivo: string | null;
@@ -108,6 +111,9 @@ export type Connection = {
     last_result?: FollowerSyncResult | string | null;
     last_error?: string | null;
     last_error_at?: string | null;
+    last_partial_read_at?: string | null;
+    partial_reason?: FollowerPartialReason | string | null;
+    partial_count?: number | null;
   };
 };
 

@@ -32,8 +32,12 @@ export function LostTab({ inboxId, stats, refreshKey, canUpdate, onOpen, onChang
     setError(undefined);
     socialSellingApi.lost(inboxId, { origin: origin || undefined, page, per_page: PER_PAGE }).then(result => {
       if (!alive) return;
+      const count = result.meta?.total ?? result.data.length;
+      // página ficou vazia (último item aprovado ou removido): volta para a última página que ainda tem itens
+      const last = Math.max(1, Math.ceil(count / PER_PAGE));
+      if (!result.data.length && page > last) { setPage(last); return; }
       setItems(result.data);
-      setTotal(result.meta?.total ?? result.data.length);
+      setTotal(count);
     }).catch(err => alive && setError(errorMessage(err, 'Não foi possível carregar os perdidos.')));
     return () => { alive = false; };
   }, [inboxId, origin, page, refreshKey, retry]);
@@ -44,8 +48,16 @@ export function LostTab({ inboxId, stats, refreshKey, canUpdate, onOpen, onChang
     try {
       await socialSellingApi.action(inboxId, prospect.id, 'approve');
       toast.success(`@${prospect.username} voltou para a fila.`);
-      setItems(current => current?.filter(item => item.id !== prospect.id));
-      setTotal(value => Math.max(0, value - 1));
+      const remaining = (items ?? []).filter(item => item.id !== prospect.id);
+      const nextTotal = Math.max(0, total - 1);
+      const last = Math.max(1, Math.ceil(nextTotal / PER_PAGE));
+      setTotal(nextTotal);
+      if (!remaining.length && page > last) {
+        setItems(undefined);
+        setPage(last); // o total diminuiu e a página atual ficou vazia: volta uma página
+      } else {
+        setItems(remaining);
+      }
       onChanged();
     } catch (err) {
       toast.error(errorMessage(err));

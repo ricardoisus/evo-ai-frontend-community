@@ -188,7 +188,8 @@ function SocialSellingScreen({ canUpdate, canCreate }: { canUpdate: boolean; can
               <LostTab inboxId={inboxId} stats={overview.stats} refreshKey={refreshKey} canUpdate={canUpdate} onOpen={setOpenId} onChanged={refreshAll} />
             )}
             {tab === 'settings' && (
-              <SettingsTab inboxId={inboxId} settings={overview.settings} canUpdate={canUpdate} onSaved={setOverview} />
+              <SettingsTab inboxId={inboxId} settings={overview.settings} canUpdate={canUpdate} onSaved={setOverview}
+                gatewayUrl={overview.connection?.gateway.url} />
             )}
           </div>
 

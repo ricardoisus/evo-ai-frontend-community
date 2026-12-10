@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { ExternalLink, Loader2, LogIn, MonitorSmartphone, PlayCircle, RefreshCw, Server, UsersRound } from 'lucide-react';
 import { Button } from '@evoapi/design-system';
 import {
-  FOLLOWER_RESULT, SESSION, TONE_CLASS, TONE_DOT, errorMessage, formatRelative, getLegacyRemoteScreenUrl,
+  FOLLOWER_PARTIAL, FOLLOWER_RESULT, SESSION, TONE_CLASS, TONE_DOT, errorMessage, formatRelative, getLegacyRemoteScreenUrl,
 } from './labels';
 import { socialSellingApi, type Connection } from './socialSellingApi';
 
@@ -63,7 +63,11 @@ export function ConnectionCard({ inboxId, connection, canUpdate, onChanged }: Pr
             {!gateway.configured ? (
               <p className="text-sm text-muted-foreground">
                 O navegador do homelab ainda não está ligado.{' '}
-                {!gateway.url ? 'Preencha o endereço do navegador em Configurações.' : 'Falta o token do navegador no servidor.'}
+                {!gateway.url
+                  ? (gateway.url_set
+                    ? 'O endereço do navegador no servidor é inválido (use https://).'
+                    : 'Falta o endereço do navegador no servidor (SOCIAL_SELLING_GATEWAY_URL).')
+                  : 'Falta o token do navegador no servidor.'}
                 {' '}Enquanto isso, as aberturas sem conversa vão para Enviar à mão.
               </p>
             ) : (
@@ -131,6 +135,13 @@ export function ConnectionCard({ inboxId, connection, canUpdate, onChanged }: Pr
               <Sub tone="warning">{pending} seguidor{pending === 1 ? '' : 'es'} novo{pending === 1 ? '' : 's'} aguardando a fila esvaziar</Sub>
             )}
             {sync.last_result && <Sub>{FOLLOWER_RESULT[sync.last_result] ?? sync.last_result}</Sub>}
+            {sync.partial_reason && (
+              <Sub tone="warning">
+                Leitura incompleta {sync.last_partial_read_at ? formatRelative(sync.last_partial_read_at) : ''}
+                {sync.partial_count != null ? `: ${sync.partial_count} lidos; ` : ': '}
+                {FOLLOWER_PARTIAL[sync.partial_reason] ?? sync.partial_reason}
+              </Sub>
+            )}
           </Item>
           <Item label="Leitura de seguidores">
             {sync.running ? 'Lendo agora…' : sync.last_full_read_at ? `Última ${formatRelative(sync.last_full_read_at)}` : 'Ainda não leu'}
