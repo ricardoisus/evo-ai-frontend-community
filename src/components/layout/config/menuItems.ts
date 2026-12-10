@@ -28,6 +28,7 @@ import {
   Route,
   ShieldCheck,
   FileText,
+  Instagram,
 } from 'lucide-react';
 
 export interface MenuItem {
@@ -112,6 +113,14 @@ export const getCustomerMenuItems = (t: (key: string) => string, flowConfigured 
     icon: SquareKanban,
     resource: 'pipelines',
     action: 'read',
+  },
+  {
+    name: 'Social Selling',
+    href: '/social-selling',
+    icon: Instagram,
+    resource: 'automation_rules',
+    action: 'read',
+    requiredRoleKeys: ['super_admin', 'account_owner', 'administrator', 'admin'],
   },
   {
     name: t('menu.customer.products'),
