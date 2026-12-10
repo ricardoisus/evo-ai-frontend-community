@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Search, Users } from 'lucide-react';
 import { Button, Input } from '@evoapi/design-system';
-import { ORIGIN, STATUS, STATUS_ORDER, errorMessage, formatRelative } from './labels';
-import { Empty, ErrorNotice, Loading, ProfileAvatar, StatusBadge } from './shared';
-import { socialSellingApi, type Prospect, type ProspectStatus, type Stats } from './socialSellingApi';
+import { ORIGIN, ORIGIN_ORDER, SITUATION, SITUATION_ORDER, errorMessage, formatRelative } from './labels';
+import { Empty, ErrorNotice, FilterChip, Loading, OpeningCell, ProfileAvatar, StatusBadge } from './shared';
+import { socialSellingApi, type Origin, type Prospect, type Situation, type Stats } from './socialSellingApi';
 
 const PER_PAGE = 25;
 
@@ -11,7 +11,9 @@ type Props = {
   inboxId: string;
   stats?: Stats;
   refreshKey: number;
+  canUpdate?: boolean;
   onOpen: (id: string) => void;
+  onChanged?: () => void;
 };
 
 function lastActivity(prospect: Prospect) {
@@ -19,8 +21,10 @@ function lastActivity(prospect: Prospect) {
   return times.sort().at(-1) ?? null;
 }
 
-export function ProspectsTab({ inboxId, stats, refreshKey, onOpen }: Props) {
-  const [statuses, setStatuses] = useState<ProspectStatus[]>([]);
+export function ProspectsTab({ inboxId, stats, refreshKey, canUpdate = false, onOpen, onChanged }: Props) {
+  const [situations, setSituations] = useState<Situation[]>([]);
+  const [origin, setOrigin] = useState<Origin | ''>('');
+  const [uncertain, setUncertain] = useState(false);
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const [page, setPage] = useState(1);
@@ -38,7 +42,9 @@ export function ProspectsTab({ inboxId, stats, refreshKey, onOpen }: Props) {
     let alive = true;
     setError(undefined);
     socialSellingApi.prospects(inboxId, {
-      status: statuses.length ? statuses.join(',') : undefined,
+      situation: situations.length ? situations.join(',') : undefined,
+      origin: origin || undefined,
+      uncertain: uncertain || undefined,
       q: debounced || undefined,
       page,
       per_page: PER_PAGE,
@@ -48,16 +54,25 @@ export function ProspectsTab({ inboxId, stats, refreshKey, onOpen }: Props) {
       setTotal(result.meta?.total ?? result.data.length);
     }).catch(err => alive && setError(errorMessage(err, 'Não foi possível carregar os contatos.')));
     return () => { alive = false; };
-  }, [inboxId, statuses, debounced, page, refreshKey, retry]);
+  }, [inboxId, situations, origin, uncertain, debounced, page, refreshKey, retry]);
 
-  const toggle = (status: ProspectStatus) => {
+  const toggle = (situation: Situation) => {
     setPage(1);
-    setStatuses(current => current.includes(status) ? current.filter(item => item !== status) : [...current, status]);
+    setSituations(current => current.includes(situation) ? current.filter(item => item !== situation) : [...current, situation]);
   };
 
-  const counts = stats?.by_status ?? {};
-  const visible = STATUS_ORDER.filter(status => (counts[status] ?? 0) > 0 || statuses.includes(status));
+  const clearAll = () => { setSituations([]); setUncertain(false); setPage(1); };
+  const changed = (next: Prospect) => {
+    setItems(current => current?.map(item => (item.id === next.id ? { ...item, ...next } : item)));
+    onChanged?.();
+  };
+
+  const counts = stats?.by_situation ?? {};
+  const originCounts = stats?.by_origin ?? {};
+  const uncertainCount = stats?.uncertain_openings ?? 0;
+  const visible = SITUATION_ORDER.filter(situation => (counts[situation] ?? 0) > 0 || situations.includes(situation));
   const pages = Math.max(1, Math.ceil(total / PER_PAGE));
+  const filtered = situations.length || origin || uncertain || debounced;
 
   return (
     <div className="grid gap-4">
@@ -72,25 +87,47 @@ export function ProspectsTab({ inboxId, stats, refreshKey, onOpen }: Props) {
             className="pl-9"
           />
         </div>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por status">
-          <FilterChip active={!statuses.length} onClick={() => { setStatuses([]); setPage(1); }} label="Todos" />
-          {visible.map(status => (
+        <select
+          aria-label="Filtrar por origem"
+          className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground"
+          value={origin}
+          onChange={event => { setOrigin(event.target.value as Origin | ''); setPage(1); }}
+        >
+          <option value="">Todas as origens</option>
+          {ORIGIN_ORDER.map(item => (
+            <option key={item} value={item}>{ORIGIN[item]}{originCounts[item] != null ? ` (${originCounts[item]})` : ''}</option>
+          ))}
+        </select>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por situação">
+          <FilterChip active={!situations.length && !uncertain} onClick={clearAll} label="Todos" />
+          {visible.map(situation => (
             <FilterChip
-              key={status}
-              active={statuses.includes(status)}
-              onClick={() => toggle(status)}
-              label={STATUS[status].label}
-              count={counts[status] ?? 0}
+              key={situation}
+              active={situations.includes(situation)}
+              onClick={() => toggle(situation)}
+              label={SITUATION[situation].label}
+              title={SITUATION[situation].hint}
+              count={counts[situation] ?? 0}
             />
           ))}
+          {(uncertainCount > 0 || uncertain) && (
+            <FilterChip
+              active={uncertain}
+              onClick={() => { setUncertain(value => !value); setPage(1); }}
+              label="Envio incerto"
+              title="Aberturas pelo navegador que precisam ser conferidas no Instagram"
+              count={uncertainCount}
+              warn
+            />
+          )}
         </div>
       </div>
 
       {error && <ErrorNotice message={error} onRetry={() => setRetry(value => value + 1)} />}
       {!items && !error && <Loading label="Carregando contatos…" />}
       {items && !items.length && (
-        <Empty title={statuses.length || debounced ? 'Nenhum contato com esses filtros' : 'Nenhum contato ainda'} icon={<Users className="h-5 w-5" aria-hidden />}>
-          {statuses.length || debounced
+        <Empty title={filtered ? 'Nenhum contato com esses filtros' : 'Nenhum contato ainda'} icon={<Users className="h-5 w-5" aria-hidden />}>
+          {filtered
             ? 'Limpe os filtros para ver todos.'
             : 'Adicione perfis (novos seguidores ou uma lista) e a triagem começa sozinha.'}
         </Empty>
@@ -98,13 +135,14 @@ export function ProspectsTab({ inboxId, stats, refreshKey, onOpen }: Props) {
       {!!items?.length && (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
+            <table className="w-full min-w-[880px] text-sm">
               <thead className="bg-muted/50 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-4 py-2.5 font-medium">Perfil</th>
                   <th scope="col" className="px-4 py-2.5 font-medium">Status</th>
                   <th scope="col" className="px-4 py-2.5 font-medium">Triagem</th>
                   <th scope="col" className="px-4 py-2.5 font-medium">Origem</th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">Abertura</th>
                   <th scope="col" className="px-4 py-2.5 font-medium">Follow-ups</th>
                   <th scope="col" className="px-4 py-2.5 font-medium">Última atividade</th>
                 </tr>
@@ -136,6 +174,9 @@ export function ProspectsTab({ inboxId, stats, refreshKey, onOpen }: Props) {
                       {prospect.decision_reason && <p className="truncate text-xs text-muted-foreground" title={prospect.decision_reason}>{prospect.decision_reason}</p>}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">{ORIGIN[prospect.origin] ?? prospect.origin}</td>
+                    <td className="px-4 py-3">
+                      <OpeningCell inboxId={inboxId} prospect={prospect} canUpdate={canUpdate} onChanged={changed} />
+                    </td>
                     <td className="px-4 py-3 tabular-nums text-muted-foreground">{prospect.followups_sent}/{prospect.max_followups}</td>
                     <td className="px-4 py-3 text-muted-foreground">{formatRelative(lastActivity(prospect))}</td>
                   </tr>
@@ -158,21 +199,5 @@ export function ProspectsTab({ inboxId, stats, refreshKey, onOpen }: Props) {
         </div>
       )}
     </div>
-  );
-}
-
-function FilterChip({ active, onClick, label, count }: { active: boolean; onClick: () => void; label: string; count?: number }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active
-        ? 'border-foreground bg-foreground text-background'
-        : 'border-border bg-background text-muted-foreground hover:border-foreground/40 hover:text-foreground'}`}
-    >
-      {label}
-      {count !== undefined && <span className={`tabular-nums ${active ? 'opacity-80' : 'opacity-70'}`}>{count}</span>}
-    </button>
   );
 }

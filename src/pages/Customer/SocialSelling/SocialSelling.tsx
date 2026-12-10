@@ -2,13 +2,15 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { toast } from 'sonner';
 import {
   AlertTriangle, Clock, Hand, Instagram, Loader2, MessageCircle, Play, Plus, Send, Settings2,
-  ShieldAlert, Sparkles, UserCheck, Users,
+  ShieldAlert, Sparkles, UserCheck, UserX, Users,
 } from 'lucide-react';
 import { Button, Switch } from '@evoapi/design-system';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePermissions } from '@/contexts/PermissionsContext';
 import { ACTION_LABEL, errorMessage, formatPercent, formatRelative } from './labels';
 import { AddProspectsDialog } from './AddProspectsDialog';
+import { ConnectionCard } from './ConnectionCard';
+import { LostTab } from './LostTab';
 import { ManualTab } from './ManualTab';
 import { ProspectSheet } from './ProspectSheet';
 import { ProspectsTab } from './ProspectsTab';
@@ -20,7 +22,7 @@ const ADMIN_ROLES = ['super_admin', 'account_owner', 'administrator', 'admin'];
 const STORAGE_KEY = 'social-selling:inbox';
 const REFRESH_MS = 30_000;
 
-type Tab = 'contacts' | 'manual' | 'settings';
+type Tab = 'contacts' | 'manual' | 'lost' | 'settings';
 
 export default function SocialSelling() {
   const { user, isLoading } = useAuth();
@@ -42,6 +44,7 @@ function SocialSellingScreen({ canUpdate, canCreate }: { canUpdate: boolean; can
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<string>();
+  const [remoteKey, setRemoteKey] = useState(0);
 
   const loadInboxes = useCallback(() => {
     setError(undefined);
@@ -121,6 +124,7 @@ function SocialSellingScreen({ canUpdate, canCreate }: { canUpdate: boolean; can
   };
 
   const manualCount = overview?.stats.by_status.abordagem_manual ?? 0;
+  const lostCount = overview?.stats.by_situation?.perdidos ?? 0;
 
   if (error && !overview) {
     return <Page><ErrorNotice message={error} onRetry={inboxId ? () => loadOverview(inboxId) : loadInboxes} /></Page>;
@@ -162,6 +166,9 @@ function SocialSellingScreen({ canUpdate, canCreate }: { canUpdate: boolean; can
 
       {!overview ? <Loading label="Carregando painel…" /> : (
         <>
+          {overview.connection && (
+            <ConnectionCard inboxId={inboxId} connection={overview.connection} canUpdate={canUpdate} remoteKey={remoteKey} onChanged={refreshAll} />
+          )}
           <StatusBar overview={overview} canUpdate={canUpdate} busy={busy} onToggle={toggleEnabled} onRun={runStep} />
           <HealthAlerts overview={overview} />
           <Kpis overview={overview} />
@@ -169,13 +176,22 @@ function SocialSellingScreen({ canUpdate, canCreate }: { canUpdate: boolean; can
           <div className="flex flex-wrap gap-1 border-b border-border" role="tablist" aria-label="Seções do Social Selling">
             <TabButton id="contacts" current={tab} onSelect={setTab} icon={<Users className="h-4 w-4" aria-hidden />} label="Contatos" />
             <TabButton id="manual" current={tab} onSelect={setTab} icon={<Hand className="h-4 w-4" aria-hidden />} label="Enviar à mão" count={manualCount} />
+            <TabButton id="lost" current={tab} onSelect={setTab} icon={<UserX className="h-4 w-4" aria-hidden />} label="Perdidos" count={lostCount} muted />
             <TabButton id="settings" current={tab} onSelect={setTab} icon={<Settings2 className="h-4 w-4" aria-hidden />} label="Configurações" />
           </div>
 
           <div role="tabpanel">
-            {tab === 'contacts' && <ProspectsTab inboxId={inboxId} stats={overview.stats} refreshKey={refreshKey} onOpen={setOpenId} />}
+            {tab === 'contacts' && (
+              <ProspectsTab inboxId={inboxId} stats={overview.stats} refreshKey={refreshKey} canUpdate={canUpdate} onOpen={setOpenId} onChanged={refreshAll} />
+            )}
             {tab === 'manual' && <ManualTab inboxId={inboxId} refreshKey={refreshKey} canUpdate={canUpdate} onOpen={setOpenId} onChanged={refreshAll} />}
-            {tab === 'settings' && <SettingsTab inboxId={inboxId} settings={overview.settings} canUpdate={canUpdate} onSaved={setOverview} />}
+            {tab === 'lost' && (
+              <LostTab inboxId={inboxId} stats={overview.stats} refreshKey={refreshKey} canUpdate={canUpdate} onOpen={setOpenId} onChanged={refreshAll} />
+            )}
+            {tab === 'settings' && (
+              <SettingsTab inboxId={inboxId} settings={overview.settings} canUpdate={canUpdate} onSaved={setOverview}
+                onRemoteSaved={() => setRemoteKey(value => value + 1)} />
+            )}
           </div>
 
           <ProspectSheet inboxId={inboxId} prospectId={openId} canUpdate={canUpdate} onClose={() => setOpenId(null)} onChanged={refreshAll} />
@@ -289,7 +305,7 @@ function HealthAlerts({ overview }: { overview: Overview }) {
 function Kpis({ overview }: { overview: Overview }) {
   const { stats } = overview;
   const by = stats.by_status;
-  const queue = (by.pendente_triagem ?? 0) + (by.triado ?? 0) + (by.abordagem_manual ?? 0);
+  const queue = (by.pendente_triagem ?? 0) + (by.triado ?? 0) + (by.verificando_envio ?? 0) + (by.abordagem_manual ?? 0);
   const items = [
     { label: 'Na fila', value: queue, hint: `${by.abordagem_manual ?? 0} para enviar à mão`, icon: Clock },
     { label: 'Aguardando resposta', value: by.abordado ?? 0, hint: 'abertura ou follow-up enviado', icon: Send },
@@ -331,8 +347,8 @@ function Meter({ label, value, limit, pct }: { label: string; value: number; lim
   );
 }
 
-function TabButton({ id, current, onSelect, icon, label, count }: {
-  id: Tab; current: Tab; onSelect: (tab: Tab) => void; icon: ReactNode; label: string; count?: number;
+function TabButton({ id, current, onSelect, icon, label, count, muted }: {
+  id: Tab; current: Tab; onSelect: (tab: Tab) => void; icon: ReactNode; label: string; count?: number; muted?: boolean;
 }) {
   const active = id === current;
   return (
@@ -345,7 +361,10 @@ function TabButton({ id, current, onSelect, icon, label, count }: {
         ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
     >
       {icon}{label}
-      {!!count && <span className="rounded-full bg-amber-500/15 px-1.5 text-xs tabular-nums text-amber-800 dark:text-amber-300">{count}</span>}
+      {!!count && (
+        <span className={`rounded-full px-1.5 text-xs tabular-nums ${muted
+          ? 'bg-muted text-muted-foreground' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'}`}>{count}</span>
+      )}
     </button>
   );
 }

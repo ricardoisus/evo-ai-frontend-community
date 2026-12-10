@@ -3,10 +3,17 @@ import { toast } from 'sonner';
 import { Save } from 'lucide-react';
 import { Button, Switch, Textarea } from '@evoapi/design-system';
 import { MessagePreview } from './shared';
-import { errorMessage } from './labels';
+import { errorMessage, getRemoteScreenUrl, isHttpUrl, parseUsernames, setRemoteScreenUrl } from './labels';
 import { socialSellingApi, type Overview, type Settings } from './socialSellingApi';
 
-type Props = { inboxId: string; settings: Settings; canUpdate: boolean; onSaved: (overview: Overview) => void };
+type Props = {
+  inboxId: string;
+  settings: Settings;
+  canUpdate: boolean;
+  onSaved: (overview: Overview) => void;
+  /** Chamado quando o endereço da tela remota (guardado só neste navegador) muda. */
+  onRemoteSaved?: () => void;
+};
 
 const FOLLOWUP_KEYS = ['1', '2', '3'] as const;
 
@@ -17,33 +24,70 @@ function validate(form: Settings): string | null {
   if (form.followup_interval_min[0] > form.followup_interval_min[1]) return 'No intervalo entre follow-ups, o mínimo precisa ser menor que o máximo.';
   if (form.followup_after_hours < 1 || form.followup_after_hours > 23) return 'A espera do follow-up precisa ficar entre 1 e 23 h (a janela da Meta é de 24 h).';
   if (form.max_followups < 0 || form.max_followups > 3) return 'O máximo de follow-ups vai de 0 a 3.';
+  if (form.gateway_url && !isHttpUrl(form.gateway_url)) return 'O endereço do navegador precisa começar com https://';
+  if (!between(form.follower_sync_minutes, 5, 1440)) return 'A conferência de seguidores novos precisa ficar entre 5 e 1440 minutos.';
+  if (!between(form.follower_full_read_hours, 1, 168)) return 'A leitura completa dos seguidores precisa ficar entre 1 e 168 horas.';
+  if (!between(form.browser_openings_per_day, 0, 60)) return 'As aberturas pelo navegador por dia vão de 0 a 60.';
   return null;
 }
 
-export function SettingsTab({ inboxId, settings, canUpdate, onSaved }: Props) {
+function between(value: number | undefined, min: number, max: number) {
+  return value == null || (Number.isFinite(value) && value >= min && value <= max);
+}
+
+const excludeText = (settings: Settings) => (settings.exclude_usernames ?? []).join('\n');
+
+export function SettingsTab({ inboxId, settings, canUpdate, onSaved, onRemoteSaved }: Props) {
   const [form, setForm] = useState<Settings>(settings);
+  const [exclude, setExclude] = useState(() => excludeText(settings));
+  const [remote, setRemote] = useState(() => getRemoteScreenUrl(inboxId));
+  const [savedRemote, setSavedRemote] = useState(() => getRemoteScreenUrl(inboxId));
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const dirty = JSON.stringify(form) !== JSON.stringify(settings);
+  const formDirty = JSON.stringify(form) !== JSON.stringify(settings);
+  const remoteDirty = remote.trim() !== savedRemote;
+  const dirty = formDirty || remoteDirty;
 
-  useEffect(() => { if (!dirty) setForm(settings); // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!formDirty) { setForm(settings); setExclude(excludeText(settings)); } // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings]);
+
+  useEffect(() => { const url = getRemoteScreenUrl(inboxId); setRemote(url); setSavedRemote(url); }, [inboxId]);
 
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => setForm(current => ({ ...current, [key]: value }));
   const num = (value: string) => (value === '' ? 0 : Number(value));
 
+  const changeExclude = (text: string) => {
+    setExclude(text);
+    set('exclude_usernames', parseUsernames(text));
+  };
+
+  const discard = () => {
+    setForm(settings);
+    setExclude(excludeText(settings));
+    setRemote(savedRemote);
+    setProblem(null);
+  };
+
   const save = async () => {
-    const issue = validate(form);
+    const issue = validate(form) ?? (remote.trim() && !isHttpUrl(remote) ? 'O endereço da tela remota precisa começar com https://' : null);
     setProblem(issue);
     if (issue) return;
     setSaving(true);
     try {
-      const rest: Partial<Settings> = { ...form };
-      delete rest.enabled;
-      delete rest.paused_reason;
-      const overview = await socialSellingApi.saveSettings(inboxId, rest);
-      onSaved(overview);
-      setForm(overview.settings);
+      if (remoteDirty) {
+        setRemoteScreenUrl(inboxId, remote);
+        setSavedRemote(remote.trim());
+        onRemoteSaved?.();
+      }
+      if (formDirty) {
+        const rest: Partial<Settings> = { ...form };
+        delete rest.enabled;
+        delete rest.paused_reason;
+        const overview = await socialSellingApi.saveSettings(inboxId, rest);
+        onSaved(overview);
+        setForm(overview.settings);
+        setExclude(excludeText(overview.settings));
+      }
       toast.success('Configurações salvas.');
     } catch (err) {
       toast.error(errorMessage(err, 'Não foi possível salvar.'));
@@ -55,7 +99,7 @@ export function SettingsTab({ inboxId, settings, canUpdate, onSaved }: Props) {
   const disabled = !canUpdate || saving;
 
   return (
-    <form className="grid gap-5" onSubmit={event => { event.preventDefault(); void save(); }}>
+    <form noValidate className="grid gap-5" onSubmit={event => { event.preventDefault(); void save(); }}>
       <Card title="Abordagem automática" description="Com a opção ligada, perfis aprovados na triagem que já têm conversa com a Incon recebem a abertura sozinhos. Desligada, a triagem continua e a abertura espera você clicar em Enviar agora.">
         <label className="flex items-center justify-between gap-4">
           <span className="text-sm text-foreground">Enviar aberturas automaticamente</span>
@@ -75,6 +119,46 @@ export function SettingsTab({ inboxId, settings, canUpdate, onSaved }: Props) {
           <NumberField label="Aberturas por dia" value={form.max_openings_per_day} min={0} disabled={disabled} onChange={value => set('max_openings_per_day', num(value))} />
           <NumberField label="Follow-ups por dia" value={form.max_followups_per_day} min={0} disabled={disabled} onChange={value => set('max_followups_per_day', num(value))} />
         </div>
+      </Card>
+
+      <Card title="Navegador do homelab e seguidores" description="O navegador do homelab lê os seguidores da conta e envia a abertura para quem ainda não tem conversa com a Incon. Sem ele, essas aberturas vão para Enviar à mão.">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <TextField label="Endereço do navegador (gateway)" value={form.gateway_url ?? ''} placeholder="https://ig-gateway.exemplo.com"
+            disabled={disabled} onChange={value => set('gateway_url', value)}
+            hint="O token de acesso fica só no servidor." />
+          <TextField label="Endereço da tela remota" value={remote} placeholder="https://ig-login.exemplo.com"
+            disabled={disabled} onChange={setRemote}
+            hint="Abre no botão “Entrar na conta”. Fica salvo só neste navegador." />
+        </div>
+        <label className="flex items-center justify-between gap-4">
+          <span className="text-sm text-foreground">Procurar seguidores novos automaticamente</span>
+          <Switch
+            aria-label="Procurar seguidores novos automaticamente"
+            checked={!!form.follower_sync_enabled}
+            onCheckedChange={(value: boolean) => set('follower_sync_enabled', value)}
+            disabled={disabled}
+          />
+        </label>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <NumberField label="Conferir seguidores a cada (min)" value={form.follower_sync_minutes} min={5} max={1440} disabled={disabled}
+            onChange={value => set('follower_sync_minutes', num(value))} />
+          <NumberField label="Leitura completa a cada (h)" value={form.follower_full_read_hours} min={1} max={168} disabled={disabled}
+            onChange={value => set('follower_full_read_hours', num(value))} />
+          <NumberField label="Aberturas pelo navegador por dia" value={form.browser_openings_per_day} min={0} max={60} disabled={disabled}
+            onChange={value => set('browser_openings_per_day', num(value))} />
+        </div>
+        <label className="grid gap-1.5 text-sm">
+          <span className="text-muted-foreground">Contas que nunca devem ser abordadas</span>
+          <Textarea
+            aria-label="Contas que nunca devem ser abordadas"
+            rows={3}
+            value={exclude}
+            disabled={disabled}
+            placeholder={'@time.incon\n@amiga.da.loja'}
+            onChange={event => changeExclude(event.target.value)}
+          />
+          <span className="text-xs text-muted-foreground">Uma por linha ou separadas por vírgula. Seguidores nesta lista são ignorados.</span>
+        </label>
       </Card>
 
       <Card title="Ritmo" description="Intervalos aleatórios entre envios, para soar como uma pessoa e proteger a conta.">
@@ -121,7 +205,7 @@ export function SettingsTab({ inboxId, settings, canUpdate, onSaved }: Props) {
       {canUpdate && (
         <div className="sticky bottom-0 -mx-1 flex items-center justify-end gap-3 border-t border-border bg-background/90 px-1 py-3 backdrop-blur">
           {dirty && <span className="text-xs text-muted-foreground">Alterações não salvas</span>}
-          <Button type="button" variant="ghost" disabled={!dirty || saving} onClick={() => { setForm(settings); setProblem(null); }}>Descartar</Button>
+          <Button type="button" variant="ghost" disabled={!dirty || saving} onClick={discard}>Descartar</Button>
           <Button type="submit" disabled={!dirty || saving}>
             <Save className="mr-1.5 h-4 w-4" aria-hidden /> {saving ? 'Salvando…' : 'Salvar configurações'}
           </Button>
@@ -159,6 +243,27 @@ function NumberField({ label, value, onChange, min, max, disabled }: {
         disabled={disabled}
         onChange={event => onChange(event.target.value)}
       />
+    </label>
+  );
+}
+
+function TextField({ label, value, onChange, placeholder, hint, disabled }: {
+  label: string; value: string; onChange: (value: string) => void; placeholder?: string; hint?: string; disabled?: boolean;
+}) {
+  return (
+    <label className="grid gap-1.5 text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <input
+        type="text"
+        inputMode="url"
+        aria-label={label}
+        className="h-9 rounded-md border border-input bg-background px-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+        value={value}
+        placeholder={placeholder}
+        disabled={disabled}
+        onChange={event => onChange(event.target.value)}
+      />
+      {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
     </label>
   );
 }

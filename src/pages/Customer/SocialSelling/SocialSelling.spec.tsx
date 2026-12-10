@@ -4,8 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import SocialSelling from './SocialSelling';
-import { formatRelative, paragraphs, parseUsernames } from './labels';
-import { socialSellingApi, type Overview, type Prospect } from './socialSellingApi';
+import { EVENT, formatRelative, paragraphs, parseUsernames } from './labels';
+import { socialSellingApi, type Connection, type Overview, type Prospect } from './socialSellingApi';
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { role: { key: 'administrator' } } }) }));
 vi.mock('@/contexts/PermissionsContext', () => ({ usePermissions: () => ({ isReady: true, can: () => true }) }));
@@ -14,6 +14,7 @@ vi.mock('./socialSellingApi', () => ({
   socialSellingApi: {
     inboxes: vi.fn(), overview: vi.fn(), saveSettings: vi.fn(), pause: vi.fn(), resume: vi.fn(), run: vi.fn(),
     prospects: vi.fn(), prospect: vi.fn(), addProspects: vi.fn(), updateProspect: vi.fn(), action: vi.fn(), remove: vi.fn(),
+    lost: vi.fn(), connection: vi.fn(), confirmConnection: vi.fn(), syncFollowers: vi.fn(), checkOpening: vi.fn(), sendNow: vi.fn(),
   },
 }));
 
@@ -23,15 +24,34 @@ const overview: Overview = {
     max_openings_per_day: 15, max_followups_per_day: 30, followup_after_hours: 18, max_followups: 3,
     opening_interval_min: [3, 8], followup_interval_min: [5, 10],
     followup_messages: { 1: 'Retomando por aqui{nome}.\n\nHoje você trabalha com revendedoras?', 2: 'Dois', 3: 'Três' },
+    gateway_url: 'https://ig-gateway.exemplo.com', follower_sync_enabled: true, follower_sync_minutes: 10,
+    follower_full_read_hours: 6, browser_openings_per_day: 30, exclude_usernames: ['time.incon'],
   },
   health: {
     graph_token: true, agent: { id: 'a1', name: 'Incon - Instagram' }, agent_key: true, in_business_hours: true,
     next_send_at: null, last_run_at: null, last_run_result: null, failure_watch: false,
   },
   stats: {
-    today: { openings: 2, followups: 1, limit_openings: 15, limit_followups: 30 },
-    by_status: { abordado: 3, respondeu: 1, abordagem_manual: 1 },
+    today: { openings: 2, followups: 1, limit_openings: 15, limit_followups: 30, browser_openings: 3, limit_browser_openings: 30 },
+    by_status: { abordado: 3, respondeu: 1, abordagem_manual: 1, nao_abordar: 2 },
+    by_situation: { abordados: 3, conversando: 1, manual: 1, perdidos: 2 },
+    by_origin: { novo_seguidor: 4, seguidor_existente: 3 },
+    by_opening_channel: { api: 2, navegador: 1 },
+    uncertain_openings: 1,
     funnel: { abordados: 4, responderam: 1, ganhos: 1, perdidos: 0, taxa_resposta: 0.25 },
+  },
+};
+
+const connection: Connection = {
+  gateway: { configured: true, url: 'https://ig-gateway.exemplo.com', token_set: true },
+  browser: {
+    paused: true, motivo: 'checkpoint', motivo_text: 'o Instagram pediu confirmação ("confirme que é você")', manual_resume: true,
+    session: 'bloqueada', account: 'inconvendas', reachable: true, busy: false, checked_at: '2026-12-10T12:00:00Z',
+    openings_today: 3, openings_limit: 30,
+  },
+  follower_sync: {
+    enabled: true, running: false, known_count: 136, pending_new: 4, last_full_read_at: '2026-12-10T11:00:00Z',
+    next_check_at: '2026-12-10T12:10:00Z', next_full_read_at: '2026-12-10T17:00:00Z', last_result: 'aguardando_fila',
   },
 };
 
@@ -45,12 +65,13 @@ const prospect: Prospect = {
 };
 
 beforeEach(() => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
   vi.mocked(socialSellingApi.inboxes).mockResolvedValue([{ id: 'ig', name: 'inconvendas', enabled: true, configured: true }]);
-  vi.mocked(socialSellingApi.overview).mockResolvedValue(overview);
+  vi.mocked(socialSellingApi.overview).mockResolvedValue({ ...overview, connection });
   vi.mocked(socialSellingApi.prospects).mockResolvedValue({ data: [prospect], meta: { total: 1, page: 1, per_page: 25 } });
 });
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); window.localStorage.clear(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); window.localStorage.clear(); });
 
 const renderPage = () => render(<MemoryRouter><SocialSelling /></MemoryRouter>);
 
@@ -64,10 +85,102 @@ it('shows state, KPIs and health alerts for the selected inbox', async () => {
   expect(socialSellingApi.overview).toHaveBeenCalledWith('ig');
 });
 
-it('filters contacts by status chip', async () => {
+it('filters contacts by situation, origin and uncertain sending', async () => {
   renderPage();
-  fireEvent.click(await screen.findByRole('button', { name: /Em conversa com a IA/ }));
-  await waitFor(() => expect(socialSellingApi.prospects).toHaveBeenLastCalledWith('ig', expect.objectContaining({ status: 'respondeu', page: 1 })));
+  fireEvent.click(await screen.findByRole('button', { name: /Em conversa/ }));
+  await waitFor(() => expect(socialSellingApi.prospects).toHaveBeenLastCalledWith('ig', expect.objectContaining({ situation: 'conversando', page: 1 })));
+  fireEvent.change(screen.getByLabelText('Filtrar por origem'), { target: { value: 'seguidor_existente' } });
+  await waitFor(() => expect(socialSellingApi.prospects).toHaveBeenLastCalledWith('ig', expect.objectContaining({
+    situation: 'conversando', origin: 'seguidor_existente',
+  })));
+  fireEvent.click(screen.getByRole('button', { name: /Envio incerto/ }));
+  await waitFor(() => expect(socialSellingApi.prospects).toHaveBeenLastCalledWith('ig', expect.objectContaining({ uncertain: true })));
+});
+
+it('shows the connected account card and its actions', async () => {
+  window.localStorage.setItem('social-selling:remote-screen:ig', 'https://ig-login.exemplo.com');
+  vi.mocked(socialSellingApi.confirmConnection).mockResolvedValue({ ...connection, browser: { ...connection.browser, paused: false, session: 'ok' } });
+  vi.mocked(socialSellingApi.syncFollowers).mockResolvedValue({ ...connection, follower_sync: { ...connection.follower_sync, running: true } });
+  vi.mocked(socialSellingApi.connection).mockResolvedValue(connection);
+  renderPage();
+  const card = await screen.findByRole('region', { name: 'Conta conectada' });
+  expect(card).toHaveTextContent('@inconvendas');
+  expect(card).toHaveTextContent('Bloqueada');
+  expect(card).toHaveTextContent('Motivo: o Instagram pediu confirmação');
+  expect(card).toHaveTextContent('136 conhecidos');
+  expect(card).toHaveTextContent('4 seguidores novos aguardando a fila esvaziar');
+  expect(card).toHaveTextContent('3/30');
+  expect(screen.getByRole('link', { name: /Entrar na conta/ })).toHaveAttribute('href', 'https://ig-login.exemplo.com');
+
+  fireEvent.click(screen.getByRole('button', { name: /Atualizar estado/ }));
+  await waitFor(() => expect(socialSellingApi.connection).toHaveBeenCalledWith('ig'));
+  fireEvent.click(screen.getByRole('button', { name: /Ler seguidores agora/ }));
+  await waitFor(() => expect(socialSellingApi.syncFollowers).toHaveBeenCalledWith('ig'));
+  fireEvent.click(screen.getByRole('button', { name: /Já resolvi, retomar/ }));
+  await waitFor(() => expect(socialSellingApi.confirmConnection).toHaveBeenCalledWith('ig'));
+});
+
+it('asks to set up the browser when the gateway is not configured', async () => {
+  vi.mocked(socialSellingApi.overview).mockResolvedValue({
+    ...overview,
+    connection: { ...connection, gateway: { configured: false, url: null, token_set: false }, browser: { ...connection.browser, paused: false } },
+  });
+  renderPage();
+  const card = await screen.findByRole('region', { name: 'Conta conectada' });
+  expect(card).toHaveTextContent('Preencha o endereço do navegador em Configurações');
+  expect(screen.queryByRole('button', { name: /Ler seguidores agora/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Entrar na conta/ })).toBeDisabled();
+});
+
+it('shows the opening channel and checks an uncertain sending', async () => {
+  const uncertain = { ...prospect, status: 'abordado' as const, opening_channel: 'navegador' as const, opening_uncertain: true };
+  vi.mocked(socialSellingApi.prospects).mockResolvedValue({ data: [uncertain], meta: { total: 1, page: 1, per_page: 25 } });
+  vi.mocked(socialSellingApi.checkOpening).mockResolvedValue({ ...uncertain, opening_uncertain: false });
+  renderPage();
+  const row = await screen.findByRole('row', { name: /Abrir @joias.da.ana/ });
+  expect(row).toHaveTextContent('Navegador');
+  expect(row).toHaveTextContent('Envio incerto');
+  fireEvent.click(screen.getByRole('button', { name: 'Não saiu' }));
+  await waitFor(() => expect(socialSellingApi.checkOpening).toHaveBeenCalledWith('ig', 'p1', false));
+  expect(socialSellingApi.prospect).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Saiu' })).not.toBeInTheDocument());
+});
+
+it('lists lost contacts with reason and approaches anyway', async () => {
+  const lost = { ...prospect, status: 'nao_abordar' as const, origin: 'seguidor_existente' as const, decision: 'nao_abordar' as const,
+    lost_reason: 'Perfil pessoal, sem sinal de marca', lost_at: '2026-12-10T13:00:00Z' };
+  vi.mocked(socialSellingApi.lost).mockResolvedValue({ data: [lost], meta: { total: 1, page: 1, per_page: 25 } });
+  vi.mocked(socialSellingApi.action).mockResolvedValue({ ...lost, status: 'triado' });
+  renderPage();
+  fireEvent.click(await screen.findByRole('tab', { name: /Perdidos/ }));
+  expect(await screen.findByText('Motivo: Perfil pessoal, sem sinal de marca')).toBeInTheDocument();
+  expect(socialSellingApi.lost).toHaveBeenCalledWith('ig', expect.objectContaining({ page: 1 }));
+  fireEvent.change(screen.getByLabelText('Filtrar perdidos por origem'), { target: { value: 'seguidor_existente' } });
+  await waitFor(() => expect(socialSellingApi.lost).toHaveBeenLastCalledWith('ig', expect.objectContaining({ origin: 'seguidor_existente' })));
+  fireEvent.click(await screen.findByRole('button', { name: /Abordar mesmo assim/ }));
+  await waitFor(() => expect(socialSellingApi.action).toHaveBeenCalledWith('ig', 'p1', 'approve'));
+  await waitFor(() => expect(screen.queryByText('Motivo: Perfil pessoal, sem sinal de marca')).not.toBeInTheDocument());
+});
+
+it('saves the homelab browser settings and the remote screen address', async () => {
+  vi.mocked(socialSellingApi.saveSettings).mockImplementation(async (_inbox, settings) => ({ ...overview, settings: { ...overview.settings, ...settings } }));
+  renderPage();
+  fireEvent.click(await screen.findByRole('tab', { name: /Configurações/ }));
+  fireEvent.change(screen.getByLabelText('Aberturas pelo navegador por dia'), { target: { value: '99' } });
+  fireEvent.click(screen.getByRole('button', { name: /Salvar configurações/ }));
+  expect(await screen.findByText(/aberturas pelo navegador por dia vão de 0 a 60/)).toBeInTheDocument();
+  expect(socialSellingApi.saveSettings).not.toHaveBeenCalled();
+
+  fireEvent.change(screen.getByLabelText('Aberturas pelo navegador por dia'), { target: { value: '20' } });
+  fireEvent.change(screen.getByLabelText('Conferir seguidores a cada (min)'), { target: { value: '15' } });
+  fireEvent.change(screen.getByLabelText('Contas que nunca devem ser abordadas'), { target: { value: '@time.incon, @Amiga.Loja' } });
+  fireEvent.change(screen.getByLabelText('Endereço da tela remota'), { target: { value: 'https://ig-login.exemplo.com' } });
+  fireEvent.click(screen.getByRole('button', { name: /Salvar configurações/ }));
+  await waitFor(() => expect(socialSellingApi.saveSettings).toHaveBeenCalledWith('ig', expect.objectContaining({
+    gateway_url: 'https://ig-gateway.exemplo.com', follower_sync_enabled: true, follower_sync_minutes: 15,
+    follower_full_read_hours: 6, browser_openings_per_day: 20, exclude_usernames: ['time.incon', 'amiga.loja'],
+  })));
+  expect(window.localStorage.getItem('social-selling:remote-screen:ig')).toBe('https://ig-login.exemplo.com');
 });
 
 it('marks a manual approach as sent', async () => {
@@ -103,4 +216,7 @@ it('parses usernames and formats in Brasília time', () => {
   expect(parseUsernames('@A.b\n@a.b https://www.instagram.com/c_d?x=1 nope!')).toEqual(['a.b', 'c_d']);
   expect(paragraphs('Oi!\n\nTudo bem?\n\n')).toEqual(['Oi!', 'Tudo bem?']);
   expect(formatRelative('2026-12-10T01:30:00Z', new Date('2026-12-10T02:00:00Z'))).toBe('hoje 22:30');
+  expect(EVENT.seguiu).toBe('Seguiu a conta');
+  expect(EVENT.envio_incerto).toBe('Envio incerto, conferir');
+  expect(EVENT.abertura_navegador).toBe('Abertura enviada pelo navegador');
 });

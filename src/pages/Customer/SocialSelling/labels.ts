@@ -1,4 +1,4 @@
-import type { Origin, ProspectStatus } from './socialSellingApi';
+import type { BrowserSession, OpeningChannel, Origin, ProspectStatus, Situation } from './socialSellingApi';
 
 export const TIMEZONE = 'America/Sao_Paulo';
 
@@ -9,6 +9,7 @@ export const STATUS: Record<ProspectStatus, { label: string; hint: string; tone:
   triado: { label: 'Pronto para abordar', hint: 'Aprovado na triagem; entra no próximo envio.', tone: 'info' },
   nao_abordar: { label: 'Fora do perfil', hint: 'A triagem decidiu não abordar.', tone: 'muted' },
   abordagem_manual: { label: 'Enviar à mão', hint: 'A API só alcança quem já escreveu para a Incon.', tone: 'warning' },
+  verificando_envio: { label: 'Conferindo envio', hint: 'A abertura está saindo pelo navegador do homelab ou sendo conferida.', tone: 'progress' },
   abordado: { label: 'Aguardando resposta', hint: 'Abertura enviada; follow-ups automáticos se não responder.', tone: 'progress' },
   respondeu: { label: 'Em conversa com a IA', hint: 'A pessoa respondeu e o agente conduz a conversa.', tone: 'progress' },
   ganho: { label: 'Passou o contato', hint: 'Lead entregue ao time comercial.', tone: 'success' },
@@ -20,7 +21,7 @@ export const STATUS: Record<ProspectStatus, { label: string; hint: string; tone:
 };
 
 export const STATUS_ORDER: ProspectStatus[] = [
-  'pendente_triagem', 'triado', 'abordagem_manual', 'abordado', 'respondeu', 'ganho',
+  'pendente_triagem', 'triado', 'abordagem_manual', 'verificando_envio', 'abordado', 'respondeu', 'ganho',
   'perdido', 'sem_janela', 'ia_desativada', 'nao_abordar', 'pulado', 'erro',
 ];
 
@@ -40,11 +41,82 @@ export const TONE_DOT: Record<Tone, string> = {
 };
 
 export const ORIGIN: Record<Origin, string> = {
-  novo_seguidor: 'Novo seguidor',
+  novo_seguidor: 'Seguidor novo',
+  seguidor_existente: 'Seguidor antigo',
   lista: 'Lista selecionada',
   manual: 'Manual',
   teste: 'Teste (simulação)',
-  comentario: 'Comentário',
+};
+
+export const ORIGIN_ORDER: Origin[] = ['novo_seguidor', 'seguidor_existente', 'lista', 'manual', 'teste'];
+
+export const SITUATION: Record<Situation, { label: string; hint: string }> = {
+  fila: { label: 'Na fila', hint: 'Esperando triagem ou abertura.' },
+  manual: { label: 'Enviar à mão', hint: 'A abertura precisa ser enviada por você no Instagram.' },
+  abordados: { label: 'Aguardando resposta', hint: 'Abertura enviada; a pessoa ainda não respondeu.' },
+  conversando: { label: 'Em conversa', hint: 'A pessoa respondeu e a IA conduz a conversa.' },
+  ganhos: { label: 'Passaram o contato', hint: 'Lead entregue ao time comercial.' },
+  perdidos: { label: 'Perdidos', hint: 'Fora do perfil ou perdidos depois.' },
+  outros: { label: 'Outros', hint: 'Pulados, com erro ou com a IA desligada.' },
+};
+
+export const SITUATION_ORDER: Situation[] = ['fila', 'manual', 'abordados', 'conversando', 'ganhos', 'perdidos', 'outros'];
+
+/** Por onde a abertura saiu. */
+export const OPENING_CHANNEL: Record<OpeningChannel, string> = {
+  api: 'API',
+  navegador: 'Navegador',
+  manual: 'À mão',
+};
+
+export const SESSION: Record<BrowserSession, { label: string; tone: Tone }> = {
+  ok: { label: 'Conectada', tone: 'success' },
+  login_necessario: { label: 'Precisa entrar na conta', tone: 'warning' },
+  bloqueada: { label: 'Bloqueada', tone: 'danger' },
+};
+
+/** Resultado da última leitura de seguidores. */
+export const FOLLOWER_RESULT: Record<string, string> = {
+  sem_mudanca: 'Nenhum seguidor novo',
+  aguardando_fila: 'Seguidores novos esperando a fila esvaziar',
+  lido: 'Lista de seguidores lida',
+  importacao_inicial: 'Seguidores antigos importados',
+  gateway_nao_configurado: 'Navegador do homelab não configurado',
+  navegador_pausado: 'Navegador pausado',
+  navegador_bloqueado: 'Instagram bloqueou o navegador',
+  navegador_ocupado: 'Navegador ocupado; tenta de novo em seguida',
+  homelab_indisponivel: 'Homelab fora do ar',
+  erro: 'Erro na leitura',
+};
+
+/** Tipos de evento da linha do tempo do contato. */
+export const EVENT: Record<string, string> = {
+  criado: 'Adicionado',
+  triagem: 'Triagem',
+  aprovado: 'Aprovado',
+  editado: 'Editado',
+  pulado: 'Pulado',
+  abertura: 'Abertura enviada',
+  followup: 'Follow-up enviado',
+  manual: 'Enviar à mão',
+  respondeu: 'Respondeu',
+  janela: 'Janela de 24 h',
+  sem_janela: 'Janela de 24 h fechada',
+  ia_desativada: 'IA desativada',
+  perdido: 'Perdido',
+  ganho: 'Passou o contato',
+  erro: 'Erro',
+  seguiu: 'Seguiu a conta',
+  seguidor_existente: 'Já seguia a conta',
+  perfil_navegador: 'Perfil lido pelo navegador',
+  abertura_navegador: 'Abertura enviada pelo navegador',
+  envio_incerto: 'Envio incerto, conferir',
+  verificando_envio: 'Conferindo o envio',
+  navegador_bloqueado: 'Navegador bloqueado',
+  agendado: 'Abertura agendada',
+  eco: 'Mensagem confirmada no Direct',
+  abertura_registrada: 'Abertura registrada na conversa',
+  conferido: 'Envio conferido',
 };
 
 export const CLASSE: Record<string, string> = {
@@ -80,6 +152,8 @@ export const ACTION_LABEL: Record<string, string> = {
   limite_diario: 'Limite diário atingido',
   sem_janela: 'Janela de 24 h fechada',
   ia_desativada: 'IA desativada na conversa',
+  abertura_agendada: 'Abertura pelo navegador agendada',
+  navegador_bloqueado: 'Navegador bloqueado',
   erro: 'Erro',
 };
 
@@ -134,4 +208,25 @@ export function errorMessage(error: unknown, fallback = 'Não foi possível conc
   if (typeof data?.error === 'string') return data.error;
   if (data?.message) return data.message;
   return fallback;
+}
+
+/**
+ * Endereço da tela remota do navegador do homelab (noVNC). O back-end ainda não guarda esse campo,
+ * então ele fica salvo só neste navegador, por caixa.
+ */
+const REMOTE_SCREEN_KEY = 'social-selling:remote-screen:';
+
+export function getRemoteScreenUrl(inboxId: string): string {
+  try { return window.localStorage.getItem(REMOTE_SCREEN_KEY + inboxId) || ''; } catch { return ''; }
+}
+
+export function setRemoteScreenUrl(inboxId: string, url: string) {
+  try {
+    if (url.trim()) window.localStorage.setItem(REMOTE_SCREEN_KEY + inboxId, url.trim());
+    else window.localStorage.removeItem(REMOTE_SCREEN_KEY + inboxId);
+  } catch { /* armazenamento indisponível */ }
+}
+
+export function isHttpUrl(value: string): boolean {
+  return /^https?:\/\/[^\s/]+/i.test(value.trim());
 }
