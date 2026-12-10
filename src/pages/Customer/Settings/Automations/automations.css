@@ -53,3 +53,9 @@
   text-align: left;
   border-bottom: 1px solid var(--border, #dce1e9);
 }
+
+.automations-screen .automations-row { display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap; }
+.automations-screen .automations-grow { flex: 1 1 18rem; }
+.automations-screen .automations-hint { font-size: 0.85rem; opacity: 0.75; margin: 0; }
+.automations-screen fieldset h4 { margin: 0.5rem 0 0; font-size: 0.9rem; }
+.automations-screen legend code { font-size: 0.75rem; margin-left: 0.5rem; opacity: 0.7; }

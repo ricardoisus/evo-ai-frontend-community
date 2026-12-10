@@ -1,21 +1,25 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ArrowRight, Copy, Pause, Play, Plus, Trash2, Workflow } from 'lucide-react';
+import { ArrowRight, Copy, Pause, Play, Plus, Trash2, Workflow, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePermissions } from '@/contexts/PermissionsContext';
 import { extractError } from '@/utils/apiHelpers';
 import {
   automationsApi, type Action, type ActionItem, type Automation, type ExistingFlow, type InboxOption, type Input, type Outcome, type SessionRow,
-  type Status, type TriggerKind,
+  type Settings, type Status, type TriggerKind,
 } from './automationsApi';
 import '@/components/instagram-amh/automation.css';
 import './automations.css';
 
 const statusLabels: Record<Status, string> = { draft: 'Rascunho', test: 'Em teste', active: 'Ativa', paused: 'Pausada' };
 const triggerLabels: Record<TriggerKind, string> = { ad: 'Veio de anúncio', first_message: 'Primeira mensagem', keyword: 'Palavra-chave' };
-const outcomes: Array<{ key: Outcome; label: string }> = [
-  { key: 'qualificado', label: 'Qualificado' }, { key: 'nao_qualificado', label: 'Não qualificado' }, { key: 'humano', label: 'Passar para humano' },
-];
-const stateLabels: Record<string, string> = { pending: 'Pendente', inflight: 'Enviando', waiting: 'Aguardando resposta', done: 'Concluída', human: 'Com a equipe' };
+const outcomeLabels: Record<string, string> = { qualificado: 'Qualificado', nao_qualificado: 'Não qualificado', humano: 'Passar para humano' };
+const defaultOutcomes = Object.keys(outcomeLabels);
+// Actions this screen edits; any other type (e.g. the CRA qualification) is kept as it is.
+const editedTypes = ['add_labels', 'handoff_human', 'webhook'];
+const otherActionLabels: Record<string, string> = { cra_qualified: 'Qualificar na CRA (card e eventos)', move_to_stage: 'Mover card de etapa', handoff_ai: 'Passar ao agente de IA' };
+const stateLabels: Record<string, string> = {
+  pending: 'Pendente', inflight: 'Enviando', waiting: 'Aguardando resposta', move: 'Repetindo ação', done: 'Concluída', human: 'Com a equipe',
+};
 const errorText = (error: unknown) => extractError(error).message || 'Não foi possível concluir a operação.';
 type Permissions = { create: boolean; update: boolean };
 
@@ -92,9 +96,10 @@ function Editor({ automation, inboxes, permissions, onClose, onChange, onDeleted
     name: automation.name, client: automation.client ?? '', inbox_id: automation.inbox_id, trigger: automation.trigger,
     priority: automation.priority, typebot_public_id: automation.typebot_public_id ?? '', actions: automation.actions,
     wait_seconds: automation.wait_seconds, expiry_seconds: automation.expiry_seconds, ai_handoff: automation.ai_handoff,
-    test_numbers: automation.test_numbers,
+    test_numbers: automation.test_numbers, settings: automation.settings || {},
   } : { name: '', client: '', inbox_id: '', trigger: { kind: 'ad' }, priority: 100, typebot_public_id: '', actions: {}, wait_seconds: 600,
-    expiry_seconds: 86400, ai_handoff: false, test_numbers: [] });
+    expiry_seconds: 86400, ai_handoff: false, test_numbers: [], settings: {} });
+  const [newOutcome, setNewOutcome] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
@@ -128,15 +133,45 @@ function Editor({ automation, inboxes, permissions, onClose, onChange, onDeleted
     if (action === 'pause' && triage && resumeTriage) return automationsApi.act(automation, action, { resume_cra_triage: true });
     return automationsApi.act(automation, action);
   });
-  const labelsOf = (key: Outcome) => (form.actions?.[key] || []).find(item => item.type === 'add_labels')?.labels?.join(', ') || '';
-  const handoff = (key: Outcome) => (form.actions?.[key] || []).some(item => item.type === 'handoff_human');
-  function setOutcome(key: Outcome, labels: string, human: boolean) {
-    const list: ActionItem[] = [];
+  const actionsOf = (key: Outcome) => form.actions?.[key] || [];
+  const labelsOf = (key: Outcome) => actionsOf(key).find(item => item.type === 'add_labels')?.labels?.join(', ') || '';
+  const handoff = (key: Outcome) => actionsOf(key).some(item => item.type === 'handoff_human');
+  const webhookOf = (key: Outcome) => actionsOf(key).find(item => item.type === 'webhook');
+  const othersOf = (key: Outcome) => actionsOf(key).filter(item => !editedTypes.includes(item.type));
+  type OutcomeEdit = { labels?: string; human?: boolean; url?: string; token?: string };
+  // Rebuilds one result: its other actions first (unchanged), then the cadastro, the labels and the handoff.
+  function setOutcome(key: Outcome, change: OutcomeEdit) {
+    const labels = change.labels ?? labelsOf(key);
+    const human = change.human ?? handoff(key);
+    const url = (change.url ?? webhookOf(key)?.url ?? '').trim();
+    const token = (change.token ?? webhookOf(key)?.token ?? '').trim();
+    const list: ActionItem[] = [...othersOf(key)];
+    if (url) list.push(token ? { type: 'webhook', url, token } : { type: 'webhook', url });
     const names = labels.split(',').map(item => item.trim()).filter(Boolean);
     if (names.length) list.push({ type: 'add_labels', labels: names });
     if (human) list.push({ type: 'handoff_human' });
     set({ actions: { ...form.actions, [key]: list } });
   }
+  const outcomeKeys = [...defaultOutcomes, ...Object.keys(form.actions || {}).filter(key => !defaultOutcomes.includes(key))];
+  function addOutcome() {
+    const key = newOutcome.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9_]+/g, '_').replace(/^_|_$/g, '');
+    if (key && !outcomeKeys.includes(key)) set({ actions: { ...form.actions, [key]: [] } });
+    setNewOutcome('');
+  }
+  function removeOutcome(key: Outcome) {
+    const next = { ...form.actions };
+    delete next[key];
+    set({ actions: next });
+  }
+  const conf: Settings = form.settings || {};
+  const setConf = (change: Settings) => set({ settings: { ...conf, ...change } });
+  const reminders = conf.reminders || [];
+  const setReminder = (index: number, change: Partial<{ hours: number; text: string }>) => setConf({
+    reminders: reminders.map((item, i) => i !== index ? item : {
+      after_seconds: change.hours !== undefined ? Math.round(change.hours * 3600) : item.after_seconds, text: change.text ?? item.text,
+    }),
+  });
+  const settingsLocked = !editable;
   return <>
     <div className="automations-head">
       <h2>{automation ? automation.name : 'Nova automação'}</h2>
@@ -144,7 +179,7 @@ function Editor({ automation, inboxes, permissions, onClose, onChange, onDeleted
       <button type="button" onClick={onClose}>Voltar</button>
     </div>
     {error && <p role="alert" className="ig-alert">{error}</p>}
-    {automation?.status === 'active' && <p>Automação ativa: para mudar o comportamento, duplique, teste a cópia e troque. Só nome, cliente, prioridade e números de teste são editáveis.</p>}
+    {automation?.status === 'active' && <p>Automação ativa: para mudar o fluxo ou as ações, duplique, teste a cópia e troque. Nome, cliente, prioridade, números de teste e o comportamento da conversa continuam editáveis.</p>}
     <form className="automations-form" onSubmit={submit}>
       <label>Nome<input value={form.name} disabled={!editable} onChange={e => set({ name: e.target.value })} required /></label>
       <label>Cliente<input value={form.client ?? ''} disabled={!editable} onChange={e => set({ client: e.target.value })} /></label>
@@ -171,7 +206,7 @@ function Editor({ automation, inboxes, permissions, onClose, onChange, onDeleted
       <label>Espera após digitar (segundos)
         <input type="number" min={60} value={form.wait_seconds} disabled={locked('wait_seconds')} onChange={e => set({ wait_seconds: Number(e.target.value) })} />
       </label>
-      <label>Expiração (segundos)
+      <label>Expiração (segundos{form.expiry_seconds ? `, ${(form.expiry_seconds / 86400).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} dia(s)` : ''})
         <input type="number" min={600} value={form.expiry_seconds} disabled={locked('expiry_seconds')} onChange={e => set({ expiry_seconds: Number(e.target.value) })} />
       </label>
       <label><span><input type="checkbox" checked={Boolean(form.ai_handoff)} disabled={locked('ai_handoff')} onChange={e => set({ ai_handoff: e.target.checked })} /> Passar para o agente de IA da caixa, se houver</span></label>
@@ -179,11 +214,49 @@ function Editor({ automation, inboxes, permissions, onClose, onChange, onDeleted
         <textarea rows={3} value={(form.test_numbers || []).join('\n')} disabled={!editable}
           onChange={e => set({ test_numbers: e.target.value.split('\n').map(item => item.trim()).filter(Boolean) })} />
       </label>
-      {outcomes.map(({ key, label }) => <fieldset className="automations-wide" key={key} disabled={locked('actions')}>
-        <legend>Quando o resultado for: {label}</legend>
-        <label>Etiquetas (separadas por vírgula)<input value={labelsOf(key)} onChange={e => setOutcome(key, e.target.value, handoff(key))} /></label>
-        <label><span><input type="checkbox" checked={handoff(key)} onChange={e => setOutcome(key, labelsOf(key), e.target.checked)} /> Entregar à equipe</span></label>
+      <fieldset className="automations-wide" disabled={settingsLocked}>
+        <legend>Comportamento da conversa</legend>
+        <p className="automations-hint">Vazio mantém o padrão: quem digita em vez de tocar vai para a equipe depois da espera.</p>
+        <h4>Retomadas quando a pessoa para de responder</h4>
+        {reminders.map((item, index) => <div className="automations-row" key={index}>
+          <label>Depois de (horas)<input type="number" min={0.5} step={0.5} value={item.after_seconds / 3600}
+            onChange={e => setReminder(index, { hours: Number(e.target.value) })} /></label>
+          <label className="automations-grow">Mensagem (a pergunta atual vem logo depois)
+            <input value={item.text} onChange={e => setReminder(index, { text: e.target.value })} /></label>
+          <button type="button" aria-label="Remover retomada" onClick={() => setConf({ reminders: reminders.filter((_r, i) => i !== index) })}><X size={15} /></button>
+        </div>)}
+        {reminders.length < 5 && <button type="button" onClick={() => setConf({
+          reminders: [...reminders, { after_seconds: (reminders.length ? reminders[reminders.length - 1].after_seconds : 0) + 7200, text: '' }],
+        })}><Plus size={15} /> Adicionar retomada</button>}
+        <label>Resposta quando a pessoa digita em vez de tocar
+          <input value={conf.invalid_reply_text || ''} onChange={e => setConf({ invalid_reply_text: e.target.value })} /></label>
+        <label>Tentativas antes de passar à equipe
+          <input type="number" min={1} max={10} value={conf.invalid_max ?? 3} onChange={e => setConf({ invalid_max: Number(e.target.value) })} /></label>
+        <label>Pedido de atendente (palavras, separadas por vírgula)
+          <input value={(conf.human_keywords || []).join(', ')}
+            onChange={e => setConf({ human_keywords: e.target.value.split(',').map(item => item.trim()).filter(Boolean) })} /></label>
+        <label>Resposta ao passar para a equipe
+          <input value={conf.human_reply_text || ''} onChange={e => setConf({ human_reply_text: e.target.value })} /></label>
+        <label><span><input type="checkbox" checked={Boolean(conf.new_click_restarts)} onChange={e => setConf({ new_click_restarts: e.target.checked })} /> Novo clique em anúncio reinicia a qualificação (também em conversa antiga, se a equipe não assumiu)</span></label>
+        <label><span><input type="checkbox" checked={Boolean(conf.idle_expiry)} onChange={e => setConf({ idle_expiry: e.target.checked })} /> Expiração contada a partir da última resposta</span></label>
+      </fieldset>
+      {outcomeKeys.map(key => <fieldset className="automations-wide" key={key} disabled={locked('actions')}>
+        <legend>Quando o resultado for: {outcomeLabels[key] || key} <code>#crm resultado={key}</code>
+          {!defaultOutcomes.includes(key) && <button type="button" aria-label={`Remover resultado ${key}`} onClick={() => removeOutcome(key)}><X size={14} /></button>}
+        </legend>
+        {othersOf(key).length > 0 && <p className="automations-hint">Também: {othersOf(key).map(item => otherActionLabels[item.type] || item.type).join(', ')}</p>}
+        <label className="automations-grow">Enviar cadastro para (URL https do webhook)
+          <input type="url" placeholder="https://…" value={webhookOf(key)?.url || ''} onChange={e => setOutcome(key, { url: e.target.value })} /></label>
+        <label>Token do webhook (opcional)
+          <input value={webhookOf(key)?.token || ''} onChange={e => setOutcome(key, { token: e.target.value })} /></label>
+        <label>Etiquetas (separadas por vírgula)<input value={labelsOf(key)} onChange={e => setOutcome(key, { labels: e.target.value })} /></label>
+        <label><span><input type="checkbox" checked={handoff(key)} onChange={e => setOutcome(key, { human: e.target.checked })} /> Entregar à equipe</span></label>
       </fieldset>)}
+      {!locked('actions') && <div className="automations-wide automations-row">
+        <label className="automations-grow">Outro resultado do fluxo (o nome usado em <code>#crm resultado=…</code>)
+          <input value={newOutcome} onChange={e => setNewOutcome(e.target.value)} placeholder="cadastro" /></label>
+        <button type="button" onClick={addOutcome} disabled={!newOutcome.trim()}><Plus size={15} /> Adicionar resultado</button>
+      </div>}
       {editable && <div className="automations-wide automations-actions">
         <button className="ig-primary" type="submit" disabled={busy}>Salvar</button>
       </div>}

@@ -80,3 +80,37 @@ it('shows_the_replace_option_only_for_the_cra_inbox', async () => {
   fireEvent.click(screen.getByRole('button', { name: /Ativar/ }));
   await waitFor(() => expect(automationsApi.act).toHaveBeenCalledWith(expect.anything(), 'activate', { replace_cra_triage: true }));
 });
+
+it('keeps_actions_the_screen_does_not_edit_when_labels_change', async () => {
+  vi.mocked(automationsApi.list).mockResolvedValue({
+    automations: [{ ...base, actions: { qualificado: [{ type: 'cra_qualified' }], humano: [{ type: 'handoff_human' }] } }], existing: [],
+  });
+  vi.mocked(automationsApi.save).mockResolvedValue(base);
+  render(<Automations />);
+  fireEvent.click(await screen.findByRole('button', { name: /Abrir/ }));
+  expect(await screen.findByText(/Qualificar na CRA/)).toBeInTheDocument();
+  fireEvent.change(screen.getAllByLabelText(/Etiquetas/)[0], { target: { value: 'vip' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(automationsApi.save).toHaveBeenCalled());
+  const sent = vi.mocked(automationsApi.save).mock.calls[0][0];
+  expect(sent.actions?.qualificado).toEqual([{ type: 'cra_qualified' }, { type: 'add_labels', labels: ['vip'] }]);
+  expect(sent.actions?.humano).toEqual([{ type: 'handoff_human' }]);
+});
+
+it('adds_a_result_with_a_webhook_and_conversation_settings', async () => {
+  vi.mocked(automationsApi.save).mockResolvedValue(base);
+  render(<Automations />);
+  fireEvent.click(await screen.findByRole('button', { name: /Abrir/ }));
+  fireEvent.change(await screen.findByPlaceholderText('cadastro'), { target: { value: 'Cadastro' } });
+  fireEvent.click(screen.getByRole('button', { name: /Adicionar resultado/ }));
+  const urls = await screen.findAllByLabelText(/Enviar cadastro para/);
+  fireEvent.change(urls[urls.length - 1], { target: { value: 'https://n8n.example.com/hook' } });
+  fireEvent.click(screen.getByRole('button', { name: /Adicionar retomada/ }));
+  fireEvent.change(screen.getByLabelText(/Mensagem \(a pergunta atual/), { target: { value: 'Oi! Vamos continuar?' } });
+  fireEvent.click(screen.getByLabelText(/Novo clique em anúncio/));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(automationsApi.save).toHaveBeenCalled());
+  const sent = vi.mocked(automationsApi.save).mock.calls[0][0];
+  expect(sent.actions?.cadastro).toEqual([{ type: 'webhook', url: 'https://n8n.example.com/hook' }]);
+  expect(sent.settings).toEqual({ reminders: [{ after_seconds: 7200, text: 'Oi! Vamos continuar?' }], new_click_restarts: true });
+});
