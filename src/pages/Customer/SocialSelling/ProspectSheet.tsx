@@ -7,8 +7,8 @@ import {
 import {
   Button, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, Textarea,
 } from '@evoapi/design-system';
-import { CLASSE, FONTE, ORIGIN, errorMessage, formatDateTime, formatRelative } from './labels';
-import { ErrorNotice, Loading, MessagePreview, ProfileAvatar, StatusBadge } from './shared';
+import { ACTION_LABEL, CLASSE, EVENT, FONTE, OPENING_CHANNEL, ORIGIN, errorMessage, formatDateTime, formatRelative } from './labels';
+import { ErrorNotice, Loading, MessagePreview, OpeningCell, ProfileAvatar, StatusBadge } from './shared';
 import { socialSellingApi, type Prospect, type ProspectAction } from './socialSellingApi';
 
 type Props = {
@@ -44,7 +44,7 @@ export function ProspectSheet({ inboxId, prospectId, canUpdate, onClose, onChang
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prospectId, inboxId]);
 
-  const apply = async (key: string, fn: () => Promise<Prospect | unknown>, success: string) => {
+  const apply = async (key: string, fn: () => Promise<Prospect | unknown>, success: string | (() => string)) => {
     setBusy(key);
     try {
       const result = await fn();
@@ -54,7 +54,7 @@ export function ProspectSheet({ inboxId, prospectId, canUpdate, onClose, onChang
         setOpening(next.opening_message || '');
         setNotes(next.profile_notes || '');
       }
-      toast.success(success);
+      toast.success(typeof success === 'function' ? success() : success);
       onChanged();
       return true;
     } catch (err) {
@@ -68,10 +68,21 @@ export function ProspectSheet({ inboxId, prospectId, canUpdate, onClose, onChang
   const act = (action: ProspectAction, success: string, body: Record<string, unknown> = {}) =>
     prospect && apply(action, () => socialSellingApi.action(inboxId, prospect.id, action, body), success);
 
-  const sendNow = () => {
+  const sendNow = async () => {
     if (!prospect) return;
     if (!window.confirm(`Enviar agora a abertura para @${prospect.username}? A mensagem sai pelo Direct da Incon.`)) return;
-    void act('send_now', 'Envio solicitado.', { ignore_hours: true });
+    let message = 'Envio solicitado.';
+    await apply('send_now', async () => {
+      const { prospect: next, result } = await socialSellingApi.sendNow(inboxId, prospect.id, { ignore_hours: true });
+      if (result?.action === 'abertura_agendada') message = 'Abertura agendada pelo navegador do homelab. Sai em instantes.';
+      else if (result?.action && result.action !== 'abertura') message = ACTION_LABEL[result.action] ?? result.action;
+      return next;
+    }, () => message);
+  };
+
+  const accept = (next: Prospect) => {
+    setProspect(current => ({ ...current, ...next, events: next.events ?? current?.events }));
+    onChanged();
   };
 
   const skip = () => {
@@ -92,6 +103,7 @@ export function ProspectSheet({ inboxId, prospectId, canUpdate, onClose, onChang
   const dossier = prospect?.dossier;
   const status = prospect?.status;
   const canSend = status && ['triado', 'nao_abordar', 'sem_janela', 'erro', 'abordagem_manual'].includes(status);
+  const canApprove = status === 'nao_abordar' || (status === 'perdido' && !prospect?.approached_at);
 
   return (
     <Sheet open={!!prospectId} onOpenChange={open => { if (!open) onClose(); }}>
@@ -120,6 +132,9 @@ export function ProspectSheet({ inboxId, prospectId, canUpdate, onClose, onChang
                 {prospect.error_code && (
                   <span className="rounded-md bg-rose-500/10 px-2 py-0.5 font-mono text-xs text-rose-700 dark:text-rose-300">{prospect.error_code}</span>
                 )}
+                {prospect.opening_channel && (
+                  <span className="text-xs text-muted-foreground">Abertura: {OPENING_CHANNEL[prospect.opening_channel] ?? prospect.opening_channel}</span>
+                )}
                 {prospect.conversation_id && (
                   <span className={`text-xs ${prospect.window_open ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'}`}>
                     {prospect.window_open ? `Janela aberta até ${formatRelative(prospect.window_closes_at)}` : 'Janela de 24 h fechada'}
@@ -128,14 +143,27 @@ export function ProspectSheet({ inboxId, prospectId, canUpdate, onClose, onChang
               </div>
             </SheetHeader>
 
+            {prospect.opening_uncertain && (
+              <div className="mx-4 grid gap-1 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-sm">
+                <p className="text-foreground">O navegador não confirmou se a abertura chegou. Confira no Direct do Instagram e marque o resultado.</p>
+                <OpeningCell inboxId={inboxId} prospect={prospect} canUpdate={canUpdate} onChanged={accept} />
+              </div>
+            )}
+
+            {prospect.lost_reason && (
+              <p className="mx-4 rounded-lg bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
+                Perdido {formatRelative(prospect.lost_at)}: {prospect.lost_reason}
+              </p>
+            )}
+
             {canUpdate && (
               <div className="flex flex-wrap gap-2 px-4" role="group" aria-label="Ações do contato">
                 {canSend && (
-                  <Button size="sm" onClick={sendNow} disabled={!!busy}>
+                  <Button size="sm" onClick={() => void sendNow()} disabled={!!busy}>
                     <Send className="mr-1.5 h-4 w-4" aria-hidden /> Enviar agora
                   </Button>
                 )}
-                {prospect.status === 'nao_abordar' && (
+                {canApprove && (
                   <Button size="sm" variant="outline" onClick={() => act('approve', 'Contato aprovado para abordagem.')} disabled={!!busy}>
                     <ShieldCheck className="mr-1.5 h-4 w-4" aria-hidden /> Abordar mesmo assim
                   </Button>
@@ -252,6 +280,8 @@ export function ProspectSheet({ inboxId, prospectId, canUpdate, onClose, onChang
             <Section title="Acompanhamento">
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                 <Fact label="Follow-ups" value={`${prospect.followups_sent}/${prospect.max_followups}`} />
+                <Fact label="Seguiu a conta" value={prospect.followed_at ? formatDateTime(prospect.followed_at) : '—'} />
+                <Fact label="Abertura por" value={prospect.opening_channel ? OPENING_CHANNEL[prospect.opening_channel] : '—'} />
                 <Fact label="Próximo follow-up" value={prospect.next_followup_at ? formatDateTime(prospect.next_followup_at) : '—'} />
                 <Fact label="Nossa última mensagem" value={formatRelative(prospect.last_outgoing_at)} />
                 <Fact label="Última da pessoa" value={formatRelative(prospect.last_incoming_at)} />
@@ -268,6 +298,7 @@ export function ProspectSheet({ inboxId, prospectId, canUpdate, onClose, onChang
                   {[...prospect.events].reverse().map((event, index) => (
                     <li key={`${event.at}-${index}`} className="mb-3 ml-4">
                       <span aria-hidden className="absolute -left-[5px] mt-1.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-violet-500" />
+                      {EVENT[event.type] && <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{EVENT[event.type]}</p>}
                       <p className="text-sm text-foreground">{event.text}</p>
                       <time className="text-xs text-muted-foreground" dateTime={event.at}>{formatDateTime(event.at)}</time>
                     </li>

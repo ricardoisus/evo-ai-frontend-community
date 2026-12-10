@@ -2,10 +2,14 @@ import api from '@/services/core/api';
 import { extractData } from '@/utils/apiHelpers';
 
 export type ProspectStatus =
-  | 'pendente_triagem' | 'triado' | 'nao_abordar' | 'abordagem_manual' | 'abordado' | 'respondeu'
+  | 'pendente_triagem' | 'triado' | 'nao_abordar' | 'abordagem_manual' | 'verificando_envio' | 'abordado' | 'respondeu'
   | 'ganho' | 'perdido' | 'sem_janela' | 'ia_desativada' | 'pulado' | 'erro';
 
-export type Origin = 'novo_seguidor' | 'lista' | 'manual' | 'teste' | 'comentario';
+export type Origin = 'novo_seguidor' | 'seguidor_existente' | 'lista' | 'manual' | 'teste';
+
+export type Situation = 'fila' | 'manual' | 'abordados' | 'conversando' | 'ganhos' | 'perdidos' | 'outros';
+
+export type OpeningChannel = 'api' | 'navegador' | 'manual';
 
 export type SocialInbox = { id: string; name: string; enabled: boolean; configured: boolean };
 
@@ -23,6 +27,13 @@ export type Settings = {
   opening_interval_min: [number, number];
   followup_interval_min: [number, number];
   followup_messages: Record<'1' | '2' | '3', string>;
+  follower_sync_enabled: boolean;
+  follower_sync_minutes: number;
+  follower_full_read_hours: number;
+  browser_openings_per_day: number;
+  exclude_usernames: string[];
+  /** Tela remota do navegador do homelab (noVNC atrás do Cloudflare Access), aberta por "Entrar na conta". */
+  remote_login_url?: string | null;
 };
 
 export type Health = {
@@ -37,12 +48,76 @@ export type Health = {
 };
 
 export type Stats = {
-  today: { openings: number; followups: number; limit_openings: number; limit_followups: number };
+  today: {
+    openings: number; followups: number; limit_openings: number; limit_followups: number;
+    browser_openings?: number; limit_browser_openings?: number;
+  };
   by_status: Partial<Record<ProspectStatus, number>>;
+  by_situation?: Partial<Record<Situation, number>>;
+  by_origin?: Partial<Record<Origin, number>>;
+  by_opening_channel?: Partial<Record<OpeningChannel, number>>;
+  uncertain_openings?: number;
   funnel: { abordados: number; responderam: number; ganhos: number; perdidos: number; taxa_resposta: number };
 };
 
-export type Overview = { settings: Settings; health: Health; stats: Stats };
+export type BrowserSession = 'ok' | 'login_necessario' | 'bloqueada';
+
+export type FollowerSyncResult =
+  | 'sem_mudanca' | 'aguardando_fila' | 'lido' | 'importacao_inicial' | 'gateway_nao_configurado' | 'navegador_pausado'
+  | 'navegador_bloqueado' | 'navegador_ocupado' | 'homelab_indisponivel' | 'erro' | 'leitura_parcial' | 'aguardando_releitura';
+
+/** Por que a última leitura de seguidores ficou incompleta (o gateway devolve complete: false). */
+export type FollowerPartialReason = 'teto_atingido' | 'paginacao_interrompida' | 'leitura_incompleta';
+
+/** Estado do navegador do homelab e da leitura de seguidores (GET /connection). */
+export type Connection = {
+  /** Endereço (SOCIAL_SELLING_GATEWAY_URL, https) e token ficam só no servidor; url é null se ausente ou inválido. */
+  gateway: { configured: boolean; url: string | null; url_set?: boolean; token_set: boolean; remote_login_url?: string | null };
+  browser: {
+    paused: boolean;
+    motivo: string | null;
+    motivo_text: string | null;
+    manual_resume: boolean;
+    session?: BrowserSession | null;
+    account?: string | null;
+    reachable?: boolean | null;
+    busy?: boolean | null;
+    checked_at?: string | null;
+    gateway_checked_at?: string | null;
+    last_error?: string | null;
+    last_error_at?: string | null;
+    paused_at?: string | null;
+    resumed_at?: string | null;
+    detail?: string | null;
+    openings_today: number;
+    openings_limit: number;
+  };
+  follower_sync: {
+    enabled: boolean;
+    running: boolean;
+    last_check_at?: string | null;
+    next_check_at?: string | null;
+    last_count?: number | null;
+    count_error?: string | null;
+    last_full_read_at?: string | null;
+    next_full_read_at?: string | null;
+    last_full_read_count?: number | null;
+    known_count?: number | null;
+    pending_new?: number | null;
+    queue_size?: number | null;
+    last_imported?: number | null;
+    total_imported?: number | null;
+    imported_at?: string | null;
+    last_result?: FollowerSyncResult | string | null;
+    last_error?: string | null;
+    last_error_at?: string | null;
+    last_partial_read_at?: string | null;
+    partial_reason?: FollowerPartialReason | string | null;
+    partial_count?: number | null;
+  };
+};
+
+export type Overview = { settings: Settings; health: Health; stats: Stats; connection?: Connection };
 
 export type Dossier = {
   classe?: string; segmento?: string; sinais?: string[]; gancho?: string; confianca?: string;
@@ -76,6 +151,15 @@ export type Prospect = {
   outcome: string | null;
   pipeline_stage: string | null;
   error_code: string | null;
+  situation?: Situation | null;
+  opening_channel?: OpeningChannel | null;
+  opening_uncertain?: boolean;
+  is_private?: boolean | null;
+  followed_at?: string | null;
+  lost_at?: string | null;
+  lost_reason?: string | null;
+  contact_id?: string | null;
+  pipeline_item_id?: string | null;
   events?: ProspectEvent[];
   created_at: string;
   updated_at: string;
@@ -84,6 +168,10 @@ export type Prospect = {
 export type ProspectList = { data: Prospect[]; meta: { total: number; page: number; per_page: number } };
 export type RunResult = { action: string; detail?: string; prospect_id?: string };
 export type ProspectAction = 'retriage' | 'approve' | 'skip' | 'send_now' | 'mark_sent';
+export type ProspectFilters = {
+  status?: string; q?: string; origin?: string; situation?: string; opening_channel?: string; uncertain?: boolean;
+  page?: number; per_page?: number;
+};
 
 const root = (inbox: string) => `/social_selling/${inbox}`;
 
@@ -95,8 +183,20 @@ export const socialSellingApi = {
   pause: async (inbox: string, reason: string) => extractData<Overview>(await api.post(`${root(inbox)}/pause`, { reason })),
   resume: async (inbox: string) => extractData<Overview>(await api.post(`${root(inbox)}/resume`)),
   run: async (inbox: string) => extractData<RunResult>(await api.post(`${root(inbox)}/run`)),
-  prospects: async (inbox: string, params: { status?: string; q?: string; page?: number; per_page?: number }) =>
+  prospects: async (inbox: string, params: ProspectFilters) =>
     (await api.get<ProspectList>(`${root(inbox)}/prospects`, { params })).data,
+  lost: async (inbox: string, params: { origin?: string; page?: number; per_page?: number }) =>
+    (await api.get<ProspectList>(`${root(inbox)}/lost`, { params })).data,
+  connection: async (inbox: string) => extractData<Connection>(await api.get(`${root(inbox)}/connection`)),
+  confirmConnection: async (inbox: string) => extractData<Connection>(await api.post(`${root(inbox)}/connection/confirm`)),
+  syncFollowers: async (inbox: string) => extractData<Connection>(await api.post(`${root(inbox)}/followers/sync`)),
+  checkOpening: async (inbox: string, id: string, sent: boolean) =>
+    extractData<Prospect>(await api.post(`${root(inbox)}/prospects/${id}/check_opening`, { sent })),
+  /** Envia a abertura agora; meta.result.action = "abertura_agendada" quando sai pelo navegador em segundo plano. */
+  sendNow: async (inbox: string, id: string, body: Record<string, unknown> = {}) => {
+    const response = await api.post<{ data: Prospect; meta?: { result?: RunResult } }>(`${root(inbox)}/prospects/${id}/send_now`, body);
+    return { prospect: response.data.data, result: response.data.meta?.result };
+  },
   prospect: async (inbox: string, id: string) => extractData<Prospect>(await api.get(`${root(inbox)}/prospects/${id}`)),
   addProspects: async (inbox: string, input: { usernames: string; origin: Origin; profile_notes?: string }) =>
     extractData<{ created: Prospect[]; skipped: Array<{ username: string; reason: string }> }>(
