@@ -114,3 +114,23 @@ it('adds_a_result_with_a_webhook_and_conversation_settings', async () => {
   expect(sent.actions?.cadastro).toEqual([{ type: 'webhook', url: 'https://n8n.example.com/hook' }]);
   expect(sent.settings).toEqual({ reminders: [{ after_seconds: 7200, text: 'Oi! Vamos continuar?' }], new_click_restarts: true });
 });
+
+it('configures_the_abandon_notice_and_removes_it_when_the_url_is_cleared', async () => {
+  vi.mocked(automationsApi.save).mockResolvedValue(base);
+  render(<Automations />);
+  fireEvent.click(await screen.findByRole('button', { name: /Abrir/ }));
+  const url = await screen.findByLabelText(/Enviar aviso para/);
+  fireEvent.change(url, { target: { value: 'https://n8n.example.com/abandono' } });
+  fireEvent.change(screen.getAllByLabelText(/Token do webhook \(opcional\)/)[0], { target: { value: 'segredo' } });
+  fireEvent.change(screen.getByLabelText(/Avisar depois de/), { target: { value: '13' } });
+  fireEvent.change(screen.getByLabelText(/Sinais de confusão/), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(automationsApi.save).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(automationsApi.save).mock.calls[0][0].settings).toEqual({
+    abandon_webhook: { url: 'https://n8n.example.com/abandono', token: 'segredo', after_seconds: 46800, signals_limit: 2 },
+  });
+  fireEvent.change(url, { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(automationsApi.save).toHaveBeenCalledTimes(2));
+  expect(vi.mocked(automationsApi.save).mock.calls[1][0].settings).toEqual({});
+});
