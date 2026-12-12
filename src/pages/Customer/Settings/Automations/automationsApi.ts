@@ -7,9 +7,10 @@ export type Outcome = string;
 export type ActionItem = { type: string; stage_id?: string; labels?: string[]; url?: string; token?: string };
 export type Actions = Record<Outcome, ActionItem[]>;
 export type Reminder = { after_seconds: number; text: string };
+export type AbandonWebhook = { url: string; token?: string; after_seconds?: number; signals_limit?: number };
 export type Settings = {
   reminders?: Reminder[]; invalid_reply_text?: string; invalid_max?: number; human_keywords?: string[];
-  human_reply_text?: string; new_click_restarts?: boolean; idle_expiry?: boolean;
+  human_reply_text?: string; new_click_restarts?: boolean; idle_expiry?: boolean; abandon_webhook?: AbandonWebhook;
 };
 
 export type Automation = {

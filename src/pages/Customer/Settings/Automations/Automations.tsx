@@ -171,6 +171,14 @@ function Editor({ automation, inboxes, permissions, onClose, onChange, onDeleted
       after_seconds: change.hours !== undefined ? Math.round(change.hours * 3600) : item.after_seconds, text: change.text ?? item.text,
     }),
   });
+  const abandon = conf.abandon_webhook;
+  // Sem URL o aviso fica desligado: a chave sai das configurações (o servidor exige URL https quando ela existe).
+  const setAbandon = (change: Partial<NonNullable<typeof abandon>>) => {
+    const next = { ...(abandon || { url: '' }), ...change };
+    const rest: Settings = { ...conf };
+    delete rest.abandon_webhook;
+    set({ settings: next.url.trim() ? { ...rest, abandon_webhook: { ...next, url: next.url.trim() } } : rest });
+  };
   const settingsLocked = !editable;
   return <>
     <div className="automations-head">
@@ -239,6 +247,20 @@ function Editor({ automation, inboxes, permissions, onClose, onChange, onDeleted
           <input value={conf.human_reply_text || ''} onChange={e => setConf({ human_reply_text: e.target.value })} /></label>
         <label><span><input type="checkbox" checked={Boolean(conf.new_click_restarts)} onChange={e => setConf({ new_click_restarts: e.target.checked })} /> Novo clique em anúncio reinicia a qualificação (também em conversa antiga, se a equipe não assumiu)</span></label>
         <label><span><input type="checkbox" checked={Boolean(conf.idle_expiry)} onChange={e => setConf({ idle_expiry: e.target.checked })} /> Expiração contada a partir da última resposta</span></label>
+      </fieldset>
+      <fieldset className="automations-wide" disabled={settingsLocked}>
+        <legend>Aviso de lead que não concluiu</legend>
+        <p className="automations-hint">Envia um aviso (uma vez por conversa) quando a pessoa para de responder depois das retomadas, mostra confusão (áudio ou figurinha no lugar da resposta, "não estou entendendo") ou o fluxo termina por respostas inválidas. Quem recebe decide o que fazer, por exemplo marcar como desqualificado. Nada é enviado ao lead. Vazio = desligado.</p>
+        <label className="automations-grow">Enviar aviso para (URL https do webhook)
+          <input type="url" placeholder="https://…" value={abandon?.url || ''} onChange={e => setAbandon({ url: e.target.value })} /></label>
+        <label>Token do webhook (opcional)
+          <input value={abandon?.token || ''} disabled={!abandon} onChange={e => setAbandon({ token: e.target.value })} /></label>
+        <label>Avisar depois de (horas sem resposta, contadas da última resposta)
+          <input type="number" min={0.5} step={0.5} disabled={!abandon} value={(abandon?.after_seconds ?? 43200) / 3600}
+            onChange={e => setAbandon({ after_seconds: Math.round(Number(e.target.value) * 3600) })} /></label>
+        <label>Sinais de confusão que avisam na hora (1 a 10)
+          <input type="number" min={1} max={10} disabled={!abandon} value={abandon?.signals_limit ?? 3}
+            onChange={e => setAbandon({ signals_limit: Number(e.target.value) })} /></label>
       </fieldset>
       {outcomeKeys.map(key => <fieldset className="automations-wide" key={key} disabled={locked('actions')}>
         <legend>Quando o resultado for: {outcomeLabels[key] || key} <code>#crm resultado={key}</code>
