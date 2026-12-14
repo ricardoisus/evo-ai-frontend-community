@@ -166,11 +166,18 @@ function Editor({ automation, inboxes, permissions, onClose, onChange, onDeleted
   const conf: Settings = form.settings || {};
   const setConf = (change: Settings) => set({ settings: { ...conf, ...change } });
   const reminders = conf.reminders || [];
-  const setReminder = (index: number, change: Partial<{ hours: number; text: string }>) => setConf({
+  const setReminder = (index: number, change: Partial<{ minutes: number; text: string }>) => setConf({
     reminders: reminders.map((item, i) => i !== index ? item : {
-      after_seconds: change.hours !== undefined ? Math.round(change.hours * 3600) : item.after_seconds, text: change.text ?? item.text,
+      after_seconds: change.minutes !== undefined ? Math.round(change.minutes * 60) : item.after_seconds, text: change.text ?? item.text,
     }),
   });
+  const ai = conf.ai_takeover;
+  const setAi = (change: Partial<NonNullable<typeof ai>>) => ai && setConf({ ai_takeover: { ...ai, ...change } });
+  function toggleAi(on: boolean) {
+    const rest: Settings = { ...conf };
+    delete rest.ai_takeover;
+    set({ settings: on ? { ...rest, ai_takeover: { closing_text: '', quiet_start: 21, quiet_end: 8 } } : rest });
+  }
   const abandon = conf.abandon_webhook;
   // Sem URL o aviso fica desligado: a chave sai das configurações (o servidor exige URL https quando ela existe).
   const setAbandon = (change: Partial<NonNullable<typeof abandon>>) => {
@@ -227,9 +234,9 @@ function Editor({ automation, inboxes, permissions, onClose, onChange, onDeleted
         <p className="automations-hint">Vazio mantém o padrão: quem digita em vez de tocar vai para a equipe depois da espera.</p>
         <h4>Retomadas quando a pessoa para de responder</h4>
         {reminders.map((item, index) => <div className="automations-row" key={index}>
-          <label>Depois de (horas)<input type="number" min={0.5} step={0.5} value={item.after_seconds / 3600}
-            onChange={e => setReminder(index, { hours: Number(e.target.value) })} /></label>
-          <label className="automations-grow">Mensagem (a pergunta atual vem logo depois)
+          <label>Depois de (minutos)<input type="number" min={1} step={1} value={item.after_seconds / 60}
+            onChange={e => setReminder(index, { minutes: Number(e.target.value) })} /></label>
+          <label className="automations-grow">{ai ? 'Mensagem ({pergunta} e {nome} são preenchidos)' : 'Mensagem (a pergunta atual vem logo depois)'}
             <input value={item.text} onChange={e => setReminder(index, { text: e.target.value })} /></label>
           <button type="button" aria-label="Remover retomada" onClick={() => setConf({ reminders: reminders.filter((_r, i) => i !== index) })}><X size={15} /></button>
         </div>)}
@@ -248,6 +255,22 @@ function Editor({ automation, inboxes, permissions, onClose, onChange, onDeleted
         <label><span><input type="checkbox" checked={Boolean(conf.new_click_restarts)} onChange={e => setConf({ new_click_restarts: e.target.checked })} /> Novo clique em anúncio reinicia a qualificação (também em conversa antiga, se a equipe não assumiu)</span></label>
         <label><span><input type="checkbox" checked={Boolean(conf.idle_expiry)} onChange={e => setConf({ idle_expiry: e.target.checked })} /> Expiração contada a partir da última resposta</span></label>
       </fieldset>
+      {(box?.channel_type === 'Channel::Whatsapp' || ai) && <fieldset className="automations-wide" disabled={settingsLocked}>
+        <legend>IA na retomada</legend>
+        <label><span><input type="checkbox" checked={Boolean(ai)} onChange={e => toggleAi(e.target.checked)} /> Quem não termina pelos botões passa a conversar com a IA</span></label>
+        {ai && <>
+          <p className="automations-hint">As retomadas acima saem como texto, sem botões, contadas da última mensagem da pessoa. A última é a despedida e sai uma vez só. Só vale para conversas iniciadas depois de ligar.</p>
+          <label className="automations-grow">Mensagem de encerramento
+            <textarea rows={2} required maxLength={1024} value={ai.closing_text} onChange={e => setAi({ closing_text: e.target.value })} /></label>
+          <label className="automations-grow">Informações e instruções para a IA (opcional)
+            <textarea rows={4} maxLength={2000} value={ai.instructions || ''} onChange={e => setAi({ instructions: e.target.value })} /></label>
+          <label>Silêncio a partir de (hora de Brasília)
+            <input type="number" min={0} max={23} value={ai.quiet_start ?? 21} onChange={e => setAi({ quiet_start: Number(e.target.value) })} /></label>
+          <label>Volta a enviar às
+            <input type="number" min={0} max={23} value={ai.quiet_end ?? 8} onChange={e => setAi({ quiet_end: Number(e.target.value) })} /></label>
+          <p className="automations-hint">A primeira retomada sai a qualquer hora.</p>
+        </>}
+      </fieldset>}
       <fieldset className="automations-wide" disabled={settingsLocked}>
         <legend>Aviso de lead que não concluiu</legend>
         <p className="automations-hint">Envia um aviso (uma vez por conversa) quando a pessoa para de responder depois das retomadas, mostra confusão (áudio ou figurinha no lugar da resposta, "não estou entendendo") ou o fluxo termina por respostas inválidas. Quem recebe decide o que fazer, por exemplo marcar como desqualificado. Nada é enviado ao lead. Vazio = desligado.</p>
