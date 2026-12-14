@@ -70,6 +70,7 @@ import { isDealTab, type DealTabId } from './deal/dealContext';
 import type { Deal, DealConversationSummary } from '@/types/analytics';
 import type { StageDefaultActivity } from '@/types/analytics/pipelines';
 import { usePermissions } from '@/contexts/PermissionsContext';
+import { recoverFromChunkFailure } from './chunkRecovery';
 
 // O modal é um chunk à parte, carregado sob demanda. Guardamos o componente já resolvido em estado
 // (em vez de React.lazy): lazy dentro de uma navegação seguraria a abertura por ~300 ms.
@@ -221,7 +222,12 @@ export default function PipelineKanban() {
   const [editPipelineTab, setEditPipelineTab] = useState<'details' | 'whatsapp'>('details');
   const [ModalComponent, setModalComponent] = useState<DealModalComponent | null>(null);
   const ensureModal = useCallback(() => {
-    void loadDealModal().then(module => setModalComponent(() => module.default)).catch(() => undefined);
+    loadDealModal().then(module => setModalComponent(() => module.default)).catch(() => {
+      // Pacote do modal ausente (deploy novo com a aba antiga aberta, rede instável): o clique no cartão
+      // ficava sem efeito. Recarrega uma vez para buscar os arquivos atuais; se persistir, avisa.
+      if (recoverFromChunkFailure(window.sessionStorage, () => window.location.reload())) return;
+      toast.error('Não foi possível abrir o negócio. Atualize a página e tente de novo.');
+    });
   }, []);
   // Aquece o código do modal quando o quadro fica ocioso: o primeiro clique não paga o download.
   useEffect(() => {
