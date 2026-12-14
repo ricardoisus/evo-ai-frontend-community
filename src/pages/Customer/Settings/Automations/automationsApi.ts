@@ -8,9 +8,10 @@ export type ActionItem = { type: string; stage_id?: string; labels?: string[]; u
 export type Actions = Record<Outcome, ActionItem[]>;
 export type Reminder = { after_seconds: number; text: string };
 export type AbandonWebhook = { url: string; token?: string; after_seconds?: number; signals_limit?: number };
+export type AiTakeover = { closing_text: string; instructions?: string; model?: string; quiet_start?: number; quiet_end?: number; since?: string };
 export type Settings = {
   reminders?: Reminder[]; invalid_reply_text?: string; invalid_max?: number; human_keywords?: string[];
-  human_reply_text?: string; new_click_restarts?: boolean; idle_expiry?: boolean; abandon_webhook?: AbandonWebhook;
+  human_reply_text?: string; new_click_restarts?: boolean; idle_expiry?: boolean; abandon_webhook?: AbandonWebhook; ai_takeover?: AiTakeover;
 };
 
 export type Automation = {

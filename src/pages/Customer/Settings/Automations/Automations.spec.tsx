@@ -134,3 +134,24 @@ it('configures_the_abandon_notice_and_removes_it_when_the_url_is_cleared', async
   await waitFor(() => expect(automationsApi.save).toHaveBeenCalledTimes(2));
   expect(vi.mocked(automationsApi.save).mock.calls[1][0].settings).toEqual({});
 });
+
+it('configures_the_ai_takeover_with_reminders_in_minutes', async () => {
+  vi.mocked(automationsApi.save).mockResolvedValue(base);
+  render(<Automations />);
+  fireEvent.click(await screen.findByRole('button', { name: /Abrir/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Adicionar retomada/ }));
+  fireEvent.change(screen.getByLabelText(/Depois de \(minutos\)/), { target: { value: '2' } });
+  fireEvent.click(screen.getByLabelText(/passa a conversar com a IA/));
+  fireEvent.change(screen.getByLabelText(/Mensagem \(\{pergunta\}/), { target: { value: 'Oi! {pergunta}' } });
+  fireEvent.change(screen.getByLabelText(/Mensagem de encerramento/), { target: { value: 'Obrigado' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(automationsApi.save).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(automationsApi.save).mock.calls[0][0].settings).toEqual({
+    reminders: [{ after_seconds: 120, text: 'Oi! {pergunta}' }],
+    ai_takeover: { closing_text: 'Obrigado', quiet_start: 21, quiet_end: 8 },
+  });
+  fireEvent.click(screen.getByLabelText(/passa a conversar com a IA/));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(automationsApi.save).toHaveBeenCalledTimes(2));
+  expect(vi.mocked(automationsApi.save).mock.calls[1][0].settings).toEqual({ reminders: [{ after_seconds: 120, text: 'Oi! {pergunta}' }] });
+});
