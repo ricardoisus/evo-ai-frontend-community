@@ -110,6 +110,7 @@ export interface StageDefaultActivity {
 
 export interface PipelineStage {
   default_activities?: StageDefaultActivity[];
+  follow_up_enabled?: boolean;
   id: string;
   name: string;
   description?: string;
