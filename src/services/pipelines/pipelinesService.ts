@@ -201,6 +201,7 @@ class PipelinesService {
       automation_rules?: { description?: string };
       custom_fields?: Record<string, unknown>;
       default_activities?: StageDefaultActivity[];
+      follow_up_enabled?: boolean;
     },
   ): Promise<PipelineStage> {
     const response = await api.patch(`/pipelines/${pipelineId}/pipeline_stages/${stageId}`, {

@@ -30,7 +30,7 @@ const STATUS_LABEL: Record<PipelineTask['status'], string> = {
 const STATE_TITLE: Record<JourneyState, string> = { current: 'Etapa atual', done: 'Etapa já percorrida', todo: 'Etapa prevista' };
 const SOURCE_LABEL: Record<string, string> = { manual: 'manualmente', automated: 'por automação', system: 'pelo sistema', cross_pipeline: 'de outro pipeline' };
 
-export default function ActivitiesTab({ deal, pipeline, pipelineId, setTab, patchDeal }: DealTabProps) {
+export default function ActivitiesTab({ deal, pipeline, pipelineId, setTab, patchDeal, reload }: DealTabProps) {
   const [tasks, setTasks] = useState<PipelineTask[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -142,6 +142,8 @@ export default function ActivitiesTab({ deal, pipeline, pipelineId, setTab, patc
     try {
       const updated = await pipelineTasksService.completeTask(pipelineId, task.id);
       setTasks(current => (current || []).map(item => (item.id === task.id ? updated : item)));
+      // Follow-up concluído: o servidor apaga o selo do negócio; recarrega para sumir na hora.
+      if (task.task_type === 'follow_up' && deal.needs_follow_up) void reload();
     } catch {
       setTasks(previous);
       toast.error('Não foi possível concluir a atividade.');

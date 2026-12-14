@@ -63,6 +63,7 @@ interface EditStageModalProps {
     stage_type: string;
     automation_rules?: { description?: string; rules?: StageAutomationRule[] };
     default_activities?: StageDefaultActivity[];
+    follow_up_enabled?: boolean;
     custom_fields?: Record<string, unknown> & {
       attributes?: string[];
     };
@@ -88,6 +89,7 @@ export default function EditStageModal({
   const [description, setDescription] = useState('');
   const [customAttributes, setCustomAttributes] = useState<Record<string, unknown>>({});
   const [defaultActivities, setDefaultActivities] = useState<StageDefaultActivity[]>([]);
+  const [followUpEnabled, setFollowUpEnabled] = useState(true);
   const [automationRules, setAutomationRules] = useState<StageAutomationRule[]>([]);
   const [labels, setLabels] = useState<ConversationLabel[]>([]);
   const [pipelinesWithStages, setPipelinesWithStages] = useState<PipelineWithStages[]>([]);
@@ -205,6 +207,7 @@ export default function EditStageModal({
       setDescription(stage.automation_rules?.description || stage.description || '');
       setAutomationRules(stage.automation_rules?.rules || []);
       setDefaultActivities(stage.default_activities || []);
+      setFollowUpEnabled(stage.follow_up_enabled ?? true);
       // Load attributes array from custom_fields.attributes
       // Structure: custom_fields = { attributes: ["key1", "key2", ...] }
       const attributesArray = (stage.custom_fields?.attributes as string[]) || [];
@@ -265,6 +268,7 @@ export default function EditStageModal({
       name: name.trim(),
       color,
       stage_type: stageType,
+      follow_up_enabled: followUpEnabled,
       default_activities: defaultActivities.filter(item => item.title.trim()).map(item => ({ ...item, title: item.title.trim() })),
       automation_rules: Object.keys(automationRulesPayload).length > 0 ? automationRulesPayload : undefined,
       custom_fields: attributeKeys.length > 0
@@ -401,6 +405,22 @@ export default function EditStageModal({
           </TabsContent>
 
           <TabsContent value="activities" className="py-4 overflow-y-auto flex-1">
+            <label className="mb-4 flex items-start gap-2 rounded-lg border border-border p-3 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={followUpEnabled}
+                disabled={loading}
+                onChange={event => setFollowUpEnabled(event.target.checked)}
+              />
+              <span>
+                <span className="font-medium">Pedir follow-up nesta etapa</span>
+                <span className="block text-xs text-muted-foreground">
+                  Quando o negócio passa do prazo sem interação (definido no pipeline), ele ganha o selo “Follow-up” e a
+                  atividade “Fazer follow-up” é criada. Ao concluir a atividade, o selo some e a contagem recomeça.
+                </span>
+              </span>
+            </label>
             <StageDefaultActivities activities={defaultActivities} onChange={setDefaultActivities} disabled={loading} />
           </TabsContent>
 
