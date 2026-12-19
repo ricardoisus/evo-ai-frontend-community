@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { Save } from 'lucide-react';
 import { Button, Switch, Textarea } from '@evoapi/design-system';
 import { MessagePreview } from './shared';
+import { TriggerCards, validateTriggers } from './TriggerCards';
 import { clearLegacyRemoteScreenUrl, errorMessage, getLegacyRemoteScreenUrl, isHttpsUrl, parseUsernames } from './labels';
 import { socialSellingApi, type Overview, type Settings } from './socialSellingApi';
 
@@ -28,7 +29,7 @@ function validate(form: Settings): string | null {
   if (!between(form.follower_sync_minutes, 5, 1440)) return 'A conferência de seguidores novos precisa ficar entre 5 e 1440 minutos.';
   if (!between(form.follower_full_read_hours, 1, 168)) return 'A leitura completa dos seguidores precisa ficar entre 1 e 168 horas.';
   if (!between(form.browser_openings_per_day, 0, 60)) return 'As aberturas pelo navegador por dia vão de 0 a 60.';
-  return null;
+  return validateTriggers(form);
 }
 
 function between(value: number | undefined, min: number, max: number) {
@@ -213,6 +214,8 @@ export function SettingsTab({ inboxId, settings, canUpdate, onSaved, gatewayUrl 
           ))}
         </div>
       </Card>
+
+      <TriggerCards form={form} set={set} disabled={disabled} />
 
       {problem && <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">{problem}</p>}
       {canUpdate && (

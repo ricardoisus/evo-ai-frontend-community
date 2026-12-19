@@ -315,3 +315,37 @@ it('parses usernames and formats in Brasília time', () => {
   expect(EVENT.envio_incerto).toBe('Envio incerto, conferir');
   expect(EVENT.abertura_navegador).toBe('Abertura enviada pelo navegador');
 });
+
+it('configures the comment and story triggers', async () => {
+  const withTriggers: Overview = {
+    ...overview,
+    settings: {
+      ...overview.settings, comment_trigger_enabled: true, story_trigger_enabled: false, comment_keywords: ['venda'],
+      comment_only_usernames: [], comment_public_reply_enabled: true, comment_public_replies: ['Olha o Direct'],
+      comment_private_reply: 'Oi{nome}!', comment_button_title: 'Liberar', diagnostic_reminder_hours: 2, diagnostic_reminder_text: 'Faltou pouco',
+    },
+  };
+  vi.mocked(socialSellingApi.overview).mockResolvedValue(withTriggers);
+  vi.mocked(socialSellingApi.saveSettings).mockImplementation(async (_inbox, settings) => ({ ...withTriggers, settings: { ...withTriggers.settings, ...settings } }));
+  renderPage();
+  fireEvent.click(await screen.findByRole('tab', { name: /Configurações/ }));
+
+  fireEvent.change(screen.getByLabelText('Palavras-gatilho'), { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: /Salvar configurações/ }));
+  expect(await screen.findByText(/1 a 20 palavras-gatilho/)).toBeInTheDocument();
+  expect(socialSellingApi.saveSettings).not.toHaveBeenCalled();
+
+  fireEvent.change(screen.getByLabelText('Palavras-gatilho'), { target: { value: 'venda, vendas, ' } });
+  expect(screen.getByLabelText('Palavras-gatilho')).toHaveValue('venda, vendas, ');
+  fireEvent.click(screen.getByRole('switch', { name: 'Responder Stories com a palavra-gatilho' }));
+  fireEvent.click(screen.getByRole('button', { name: /Salvar configurações/ }));
+  await waitFor(() => expect(socialSellingApi.saveSettings).toHaveBeenCalledWith('ig', expect.objectContaining({
+    comment_keywords: ['venda', 'vendas'], story_trigger_enabled: true, comment_trigger_enabled: true,
+  })));
+});
+
+it('hides the trigger settings when the server does not send them', async () => {
+  renderPage();
+  fireEvent.click(await screen.findByRole('tab', { name: /Configurações/ }));
+  expect(screen.queryByLabelText('Palavras-gatilho')).not.toBeInTheDocument();
+});
