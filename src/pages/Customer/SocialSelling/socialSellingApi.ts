@@ -35,6 +35,17 @@ export type Settings = {
   exclude_usernames: string[];
   /** Tela remota do navegador do homelab (noVNC atrás do Cloudflare Access), aberta por "Entrar na conta". */
   remote_login_url?: string | null;
+  /** Comentário e Story com palavra-gatilho. Salvar exige o servidor que aceita estes campos (publicar o CRM antes da tela). */
+  comment_trigger_enabled?: boolean;
+  story_trigger_enabled?: boolean;
+  comment_keywords?: string[];
+  comment_only_usernames?: string[];
+  comment_public_reply_enabled?: boolean;
+  comment_public_replies?: string[];
+  comment_private_reply?: string;
+  comment_button_title?: string;
+  diagnostic_reminder_hours?: number;
+  diagnostic_reminder_text?: string;
 };
 
 export type Health = {
